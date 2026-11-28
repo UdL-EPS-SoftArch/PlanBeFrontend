@@ -23,6 +23,12 @@ export type MyParticipation = {
     status?: ParticipationStatus;
 };
 
+/** Occurrence that generated this one, resolved from the HAL `previousOccurrence` link. */
+export type PreviousOccurrenceSummary = {
+    id: number;
+    title: string;
+};
+
 export type MeetupPermissions = {
     canJoin: boolean;
     canLeave: boolean;
@@ -45,6 +51,7 @@ export type MeetupDetailData = {
     group?: GroupSummary;
     tags: InterestSummary[];
     participation?: MyParticipation;
+    previousOccurrence?: PreviousOccurrenceSummary;
     occupied: number;
     free: number;
     isFull: boolean;

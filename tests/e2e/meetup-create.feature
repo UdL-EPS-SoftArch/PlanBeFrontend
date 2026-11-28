@@ -31,7 +31,7 @@ Feature: Crear quedada
 
   Scenario: Un error del backend no borra los datos del formulario
     When I open the page "/meetups/new"
-    And I fill the meetup form with a recurrence end before the start
+    And I fill the meetup form with a blank title
     And I submit the meetup form
     Then I should see the backend validation error
     And the meetup form should keep the entered data

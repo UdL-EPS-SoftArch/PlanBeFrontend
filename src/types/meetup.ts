@@ -25,6 +25,19 @@ export type MeetupStatus =
 
 export type Recurrence = "NONE" | "WEEKLY" | "BIWEEKLY" | "MONTHLY";
 
+export const RECURRENCE_LABELS: Record<Recurrence, string> = {
+    NONE: "No se repite",
+    WEEKLY: "Cada semana",
+    BIWEEKLY: "Cada dos semanas",
+    MONTHLY: "Cada mes",
+};
+
+/** Label for a recurrence id, falling back to a humanized unknown value from the backend. */
+export function recurrenceLabel(value: Recurrence | string | undefined): string {
+    if (!value) return RECURRENCE_LABELS.NONE;
+    return RECURRENCE_LABELS[value as Recurrence] ?? humanize(value);
+}
+
 /** Backend `Gender` enum used by the optional audience restriction. */
 export type TargetGender = "MALE" | "FEMALE" | "NON_BINARY" | "UNDISCLOSED";
 
@@ -63,8 +76,8 @@ export interface MeetupEntity extends Audited {
     recurrence?: Recurrence;
     /** Last recurring date (`YYYY-MM-DD`, backend `LocalDate`). */
     recurrenceEnd?: string;
-    /** Read-only occurrence this one was generated from. */
-    previousOccurrence?: number;
+    /** Read-only occurrence this one was generated from (id or legacy HAL URI). */
+    previousOccurrence?: number | string;
 }
 
 export type Meetup = MeetupEntity & Resource;

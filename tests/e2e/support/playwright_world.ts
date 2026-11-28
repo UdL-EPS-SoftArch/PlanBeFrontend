@@ -21,6 +21,8 @@ declare global {
       visitorUsername?: string;
       otherMeetupId?: string;
       otherMeetupTitle?: string;
+      recurrenceEnd?: string;
+      previousOccurrenceId?: string;
     }
   }
 }

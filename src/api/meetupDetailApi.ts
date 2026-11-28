@@ -13,6 +13,7 @@ import type {
     MeetupPermissions,
     MeetupSummary,
     MyParticipation,
+    PreviousOccurrenceSummary,
 } from "@/types/meetupDetail";
 import type { ParticipationEntity } from "@/types/participation";
 import { isActiveParticipation } from "@/types/participation";
@@ -60,12 +61,13 @@ export class MeetupDetailService {
         const meetup = plain<MeetupEntity>(resource);
         const meetupId = String(meetup.id ?? lastSegment(meetup.uri) ?? id);
 
-        const [organizer, group, tags, participation, activeParticipations] = await Promise.all([
+        const [organizer, group, tags, participation, activeParticipations, previousOccurrence] = await Promise.all([
             this.loadOrganizer(resource),
             this.loadGroup(resource, meetup),
             this.loadTags(resource),
             this.loadMyParticipation(meetupId, user.username),
             this.loadActiveParticipations(meetupId),
+            this.loadPreviousOccurrence(resource, meetup),
         ]);
 
         const groupId = group?.id ?? numericId(meetup.group);
@@ -87,6 +89,7 @@ export class MeetupDetailService {
                 id: participation.id ?? numericId(participation.uri),
                 status: participation.status,
             } as MyParticipation : undefined,
+            previousOccurrence,
             occupied,
             free,
             isFull: meetup.status === "FULL" || (capacity > 0 && free === 0),
@@ -104,6 +107,28 @@ export class MeetupDetailService {
         } catch {
             return undefined;
         }
+    }
+
+    /** Spring Data REST exposes the association as a HAL link; follow it to get the real occurrence. */
+    private async loadPreviousOccurrence(
+        resource: Resource,
+        meetup: MeetupEntity,
+    ): Promise<PreviousOccurrenceSummary | undefined> {
+        const href = hrefOf(resource, "previousOccurrence");
+        if (href) {
+            try {
+                const previousResource = await getHal(href, this.authProvider);
+                const previous = plain<MeetupEntity>(previousResource);
+                const id = previous.id ?? numericId(previous.uri ?? hrefOf(previousResource, "self"));
+                if (id !== undefined) {
+                    return { id, title: previous.title || `Ocurrencia ${id}` };
+                }
+            } catch {
+                // The previous occurrence may not be visible to this user; fall back to the scalar id.
+            }
+        }
+        const scalarId = numericId(meetup.previousOccurrence);
+        return scalarId === undefined ? undefined : { id: scalarId, title: `Ocurrencia ${scalarId}` };
     }
 
     private async loadGroup(resource: Resource, meetup: MeetupEntity): Promise<GroupSummary | undefined> {

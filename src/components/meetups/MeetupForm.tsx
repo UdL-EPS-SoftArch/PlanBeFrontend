@@ -21,6 +21,7 @@ import {
     validateEndDate,
     validateMinAge,
     validatePrice,
+    validateRecurrenceEnd,
     validateStartDate,
 } from "@/lib/validation";
 import type { InterestOption } from "@/types/interest";
@@ -381,7 +382,9 @@ export function MeetupForm({
                     <div>
                         <Label htmlFor="recurrenceEnd">Última fecha</Label>
                         <Input id="recurrenceEnd" type="date" aria-invalid={!!errors.recurrenceEnd} {...register("recurrenceEnd", {
-                            validate: value => !!value || "Indica la última fecha de repetición.",
+                            validate: (value, values) => values.recurrence !== "NONE" && !value
+                                ? "Indica la última fecha de repetición."
+                                : validateRecurrenceEnd(value, values),
                         })} />
                         <FieldMessage message={errors.recurrenceEnd?.message} />
                     </div>

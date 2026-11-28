@@ -80,10 +80,12 @@ When('I fill the meetup form with a past start date', async function () {
   await this.page.fill('#capacity', '3');
 });
 
-When('I fill the meetup form with a recurrence end before the start', async function () {
-  this.meetupTitle = await fillValidMeetup(this.page);
-  await this.page.selectOption('#recurrence', 'WEEKLY');
-  await this.page.fill('#recurrenceEnd', '2020-01-01');
+When('I fill the meetup form with a blank title', async function () {
+  await fillValidMeetup(this.page);
+  // Whitespace passes react-hook-form's `required`, but becomes empty after the form trims it,
+  // so the backend's @NotBlank rejects it and the form must keep what the user typed.
+  this.meetupTitle = '   ';
+  await this.page.fill('#title', this.meetupTitle);
 });
 
 When('I submit the meetup form', async function () {
@@ -106,8 +108,8 @@ Then('I should see the start date validation error', async function () {
 
 Then('I should see the backend validation error', async function () {
   await expect(this.page.getByText('No hemos podido crear la quedada')).toBeVisible();
-  await expect(this.page.locator('#recurrenceEnd')).toHaveAttribute('aria-invalid', 'true');
-  await expect(this.page.locator('#recurrenceEnd').locator('xpath=..').getByRole('alert')).toBeVisible();
+  await expect(this.page.locator('#title')).toHaveAttribute('aria-invalid', 'true');
+  await expect(this.page.locator('#title').locator('xpath=..').getByRole('alert')).toBeVisible();
 });
 
 Then('the meetup form should keep the entered data', async function () {

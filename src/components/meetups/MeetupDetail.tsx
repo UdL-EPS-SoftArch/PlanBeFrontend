@@ -9,6 +9,7 @@ import {
     MapPin,
     MessageCircle,
     MessageSquare,
+    Repeat2,
     ShieldCheck,
     Star,
     Tag,
@@ -24,7 +25,7 @@ import {
     meetupRestrictionLines,
     type ViewerProfile,
 } from "@/lib/meetupRestrictions";
-import { catalogId, catalogLabel } from "@/types/meetup";
+import { catalogId, catalogLabel, recurrenceLabel } from "@/types/meetup";
 import type { MeetupDetailData } from "@/types/meetupDetail";
 import { userLabel } from "@/types/user";
 import { MeetupActions } from "./MeetupActions";
@@ -70,6 +71,17 @@ function formatTime(iso: string): string {
         hour: "2-digit",
         minute: "2-digit",
         timeZone: TIME_ZONE,
+    });
+}
+
+/** `YYYY-MM-DD` recurrence limits are UTC calendar days, not instants in the venue timezone. */
+function formatShortDate(value: string): string {
+    const iso = value.includes("T") ? value : `${value}T00:00:00Z`;
+    return new Date(iso).toLocaleDateString("es-ES", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
     });
 }
 
@@ -127,7 +139,8 @@ export function MeetupDetail({
     notice?: string;
     viewer: ViewerProfile;
 }) {
-    const { meetup, organizer, group, tags, occupied, free, isFull, permissions, participation } = data;
+    const { meetup, organizer, group, tags, occupied, free, isFull, permissions, participation, previousOccurrence } = data;
+    const recurrence = recurrenceLabel(meetup.recurrence);
     const restrictions = meetupRestrictionLines(meetup);
     const eligibility = checkJoinEligibility(meetup, viewer);
     const capacity = Math.max(0, meetup.capacity ?? 0);
@@ -161,6 +174,12 @@ export function MeetupDetail({
                                 {VISIBILITY_LABELS[meetup.visibility ?? "PUBLIC"] ?? meetup.visibility}
                             </Badge>
                             <Badge variant="muted">{categoryLabel(meetup.category)}</Badge>
+                            <Badge
+                                variant={meetup.recurrence && meetup.recurrence !== "NONE" ? "accent" : "muted"}
+                                data-testid="recurrence-badge"
+                            >
+                                {recurrence}
+                            </Badge>
                             {isFull && <Badge variant="warning">Completa</Badge>}
                             {participation?.status === "WAITING" && <Badge variant="accent">En lista de espera</Badge>}
                         </div>
@@ -203,6 +222,29 @@ export function MeetupDetail({
                             ))}
                         </ul>
                     </section>
+
+                    {((meetup.recurrence && meetup.recurrence !== "NONE") || previousOccurrence) && (
+                        <section aria-label="Recurrencia" className="rounded-xl border bg-card p-5">
+                            <h2 className="flex items-center gap-2 font-display text-xl font-semibold">
+                                <Repeat2 className="size-5" aria-hidden="true" /> Recurrencia
+                            </h2>
+                            <p data-testid="recurrence-summary" className="mt-3 text-sm leading-relaxed text-ink-soft">
+                                Esta quedada se repite {recurrence.toLowerCase()}
+                                {meetup.recurrenceEnd ? ` hasta el ${formatShortDate(meetup.recurrenceEnd)}` : ""}.
+                                Las siguientes ocurrencias se generan automáticamente al finalizar cada una.
+                            </p>
+                            {previousOccurrence && (
+                                <Link
+                                    data-testid="previous-occurrence"
+                                    href={`/meetups/${previousOccurrence.id}`}
+                                    className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
+                                >
+                                    <ArrowLeft className="size-4" aria-hidden="true" />
+                                    Ocurrencia anterior: {previousOccurrence.title}
+                                </Link>
+                            )}
+                        </section>
+                    )}
 
                     <section aria-label="Etiquetas e intereses" className="rounded-xl border bg-card p-5">
                         <h2 className="flex items-center gap-2 font-display text-xl font-semibold">

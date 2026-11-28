@@ -32,9 +32,10 @@ export type MeetupValidationValues = {
     minAge?: number | string;
     maxAge?: number | string;
     price?: number | string;
+    recurrenceEnd?: string;
 };
 
-export type MeetupValidationErrors = Partial<Record<"startDate" | "endDate" | "capacity" | "minAge" | "maxAge" | "price", string>>;
+export type MeetupValidationErrors = Partial<Record<"startDate" | "endDate" | "capacity" | "minAge" | "maxAge" | "price" | "recurrenceEnd", string>>;
 
 /**
  * `datetime-local` gives `2027-01-15T10:00`; the backend expects an ISO-8601 instant.
@@ -87,6 +88,15 @@ export function validateMeetupValues(values: MeetupValidationValues, now: Date =
         errors.endDate = "La fecha de fin debe ser posterior a la de inicio.";
     }
 
+    const recurrenceEnd = values.recurrenceEnd?.trim();
+    if (recurrenceEnd) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(recurrenceEnd)) {
+            errors.recurrenceEnd = "Introduce una fecha válida.";
+        } else if (start && recurrenceEnd < start.slice(0, 10)) {
+            errors.recurrenceEnd = "La última fecha de repetición no puede ser anterior al inicio.";
+        }
+    }
+
     const capacity = optionalNumber(values.capacity);
     if (capacity === undefined || !Number.isInteger(capacity) || capacity < 1) {
         errors.capacity = "El aforo debe ser al menos 1.";
@@ -135,6 +145,11 @@ export function validateCapacity(value: number | string | undefined): string | t
 /** react-hook-form validator for the optional price: empty means free, negatives are rejected. */
 export function validatePrice(value: number | string | undefined): string | true {
     return validateMeetupValues({ price: value }).price ?? true;
+}
+
+/** react-hook-form validator for the last recurrence date against the start date. */
+export function validateRecurrenceEnd(value: string | undefined, values: MeetupValidationValues): string | true {
+    return validateMeetupValues({ ...values, recurrenceEnd: value }).recurrenceEnd ?? true;
 }
 
 /** react-hook-form validator for the optional minimum age. */
