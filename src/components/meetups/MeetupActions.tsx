@@ -4,7 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CalendarPlus, LogOut, MailPlus, MessageCircle, Pencil, XCircle } from "lucide-react";
+import { CalendarPlus, CircleAlert, LogOut, MailPlus, MessageCircle, Pencil, Trash2, XCircle } from "lucide-react";
 import { InvitationService } from "@/api/invitationApi";
 import { MeetupService } from "@/api/meetupApi";
 import { ParticipationService } from "@/api/participationApi";
@@ -14,19 +14,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { getErrorMessage } from "@/lib/errors";
+import type { JoinEligibility } from "@/lib/meetupRestrictions";
 import type { MeetupPermissions } from "@/types/meetupDetail";
 
-type BusyAction = "join" | "leave" | "cancel" | "invite";
+type BusyAction = "join" | "leave" | "cancel" | "delete" | "invite";
 
 /** Action bar of `/meetups/[id]`. Each button is rendered only when the backend would allow it. */
 export function MeetupActions({
     meetupId,
     permissions,
     participationId,
+    joinEligibility,
 }: {
     meetupId: string;
     permissions: MeetupPermissions;
     participationId?: number;
+    joinEligibility?: JoinEligibility;
 }) {
     const router = useRouter();
     const services = useMemo(() => {
@@ -42,13 +45,19 @@ export function MeetupActions({
     const [inviteOpen, setInviteOpen] = useState(false);
     const [invitee, setInvitee] = useState("");
 
-    async function run(action: BusyAction, successMessage: string, request: () => Promise<void>): Promise<boolean> {
+    async function run(
+        action: BusyAction,
+        successMessage: string,
+        request: () => Promise<void>,
+        afterSuccess?: () => void,
+    ): Promise<boolean> {
         setBusy(action);
         setError(null);
         try {
             await request();
             toast.success(successMessage);
-            router.refresh();
+            if (afterSuccess) afterSuccess();
+            else router.refresh();
             return true;
         } catch (caught) {
             const message = getErrorMessage(caught);
@@ -79,11 +88,24 @@ export function MeetupActions({
                 Solo se muestran las acciones que tienes permiso para realizar.
             </p>
 
+            {permissions.canJoin && joinEligibility && !joinEligibility.eligible && joinEligibility.reason && (
+                <p
+                    id="join-restriction-warning"
+                    data-testid="join-eligibility"
+                    role="alert"
+                    className="mt-4 flex gap-2 rounded-lg border border-warning-soft bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground"
+                >
+                    <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <span>{joinEligibility.reason} El servidor rechazará la solicitud.</span>
+                </p>
+            )}
+
             <div className="mt-4 flex flex-wrap gap-2">
                 {permissions.canJoin && (
                     <Button
                         type="button"
                         data-testid="join-meetup"
+                        aria-describedby={joinEligibility && !joinEligibility.eligible ? "join-restriction-warning" : undefined}
                         disabled={busy !== null}
                         onClick={() => void run("join", "Te has apuntado a la quedada", () =>
                             services.participations.join(meetupId))}
@@ -131,7 +153,25 @@ export function MeetupActions({
                         onConfirm={() => {
                             void run("cancel", "Quedada cancelada", async () => {
                                 await services.meetups.updateMeetup(meetupId, { status: "CANCELLED" });
-                            });
+                            }, () => router.push(`/meetups/${meetupId}?cancelled=1`));
+                        }}
+                    />
+                )}
+
+                {permissions.canDelete && (
+                    <ConfirmDialog
+                        trigger={
+                            <Button type="button" variant="destructive" data-testid="delete-meetup" disabled={busy !== null}>
+                                <Trash2 aria-hidden="true" /> Eliminar
+                            </Button>
+                        }
+                        title="¿Eliminar la quedada?"
+                        description="Se borrará permanentemente y no se podrá recuperar. Si solo quieres cerrarla, usa «Cancelar quedada»."
+                        confirmLabel="Eliminar quedada"
+                        onConfirm={() => {
+                            void run("delete", "Quedada eliminada", async () => {
+                                await services.meetups.deleteMeetup(meetupId);
+                            }, () => router.push("/me/meetups?deleted=1"));
                         }}
                     />
                 )}
@@ -176,7 +216,7 @@ export function MeetupActions({
                 </form>
             )}
 
-            {error && <p role="alert" className="mt-4 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive-soft-foreground">{error}</p>}
+            {error && <p role="alert" data-testid="meetup-action-error" className="mt-4 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive-soft-foreground">{error}</p>}
         </section>
     );
 }

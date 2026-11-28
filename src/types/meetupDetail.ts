@@ -27,6 +27,7 @@ export type MeetupPermissions = {
     canJoin: boolean;
     canLeave: boolean;
     canEdit: boolean;
+    canDelete: boolean;
     canCancel: boolean;
     canInvite: boolean;
     canComment: boolean;

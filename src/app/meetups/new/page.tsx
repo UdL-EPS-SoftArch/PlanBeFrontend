@@ -1,17 +1,45 @@
-"use client";
-
-import { RequireAuth } from "@/components/common/RequireAuth";
+import type { Metadata } from "next";
+import { CategoryService } from "@/api/categoryApi";
+import { InterestService } from "@/api/interestApi";
 import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
-import { ComingSoon } from "@/components/common/ComingSoon";
+import { MeetupForm, type MeetupCatalogOption } from "@/components/meetups/MeetupForm";
+import { serverAuthProvider } from "@/lib/authProvider";
+import { requireUser } from "@/lib/session";
+import { CATEGORY_IDS, categoryLabel } from "@/types/category";
+import { userIdOf } from "@/types/user";
 
-export default function NewMeetupPage() {
+export const metadata: Metadata = { title: "Crear quedada" };
+
+function fallbackCategories(): MeetupCatalogOption[] {
+    return CATEGORY_IDS.map(id => ({ id, label: categoryLabel(id) ?? id }));
+}
+
+export default async function NewMeetupPage() {
+    const user = await requireUser("/meetups/new");
+    const auth = serverAuthProvider;
+
+    // The backend catalog endpoint is optional; the seeded ids keep the form usable if it fails.
+    const [categories, interests] = await Promise.all([
+        new CategoryService(auth).getCategories().catch(() => []),
+        new InterestService(auth).getInterestOptions().catch(() => []),
+    ]);
+
+    const categoryOptions: MeetupCatalogOption[] = categories.length > 0
+        ? categories.map(category => ({ id: category.id, label: categoryLabel(category.id) ?? category.id }))
+        : fallbackCategories();
+
     return (
         <PageContainer width="default">
-            <RequireAuth>
-                <PageHeader title="Crear quedada" />
-                <ComingSoon what="El formulario de creación" issue="[3.4] #53" />
-            </RequireAuth>
+            <PageHeader
+                title="Crear quedada"
+                description="Organiza un plan, elige cuándo y dónde se celebra y decide quién puede apuntarse."
+            />
+            <MeetupForm
+                categories={categoryOptions}
+                interests={interests}
+                organizerUri={`/users/${userIdOf(user)}`}
+            />
         </PageContainer>
     );
 }

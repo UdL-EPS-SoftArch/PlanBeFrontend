@@ -16,7 +16,7 @@ Then('I should see the pagination summary', async function () {
 });
 
 Then('I should see the meetup list or a clear empty message', async function () {
-  const cards = this.page.locator('ul > li > a[href^="/meetups/"]');
+  const cards = this.page.locator('ul > li [data-testid="meetup-card"]');
   const empty = this.page.getByText('No hay quedadas con estos filtros');
   await expect.poll(async () => (await cards.count()) > 0 || await empty.isVisible()).toBe(true);
 });

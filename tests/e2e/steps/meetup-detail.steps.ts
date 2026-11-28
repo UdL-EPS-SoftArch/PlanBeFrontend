@@ -179,7 +179,7 @@ Then('I should see the meetup details', async function () {
   await expect(this.page.getByText('Deporte', { exact: true })).toBeVisible();
   await expect(this.page.getByText('Abierta', { exact: true })).toBeVisible();
   await expect(this.page.getByText(this.meetupVisibilityLabel!, { exact: true }).first()).toBeVisible();
-  await expect(this.page.getByText('5 €', { exact: true })).toBeVisible();
+  await expect(this.page.getByTestId('meetup-price')).toHaveText('5,00 €');
   await expect(this.page.getByText('Carrer Major 1')).toBeVisible();
   await expect(this.page.getByTestId('meetup-occupancy')).toContainText('/ 3');
 });

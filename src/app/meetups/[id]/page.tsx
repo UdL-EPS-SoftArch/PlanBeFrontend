@@ -8,11 +8,21 @@ import { Button } from "@/components/ui/button";
 import { MeetupDetail } from "@/components/meetups/MeetupDetail";
 import { serverAuthProvider } from "@/lib/authProvider";
 import { getErrorMessage, HalError } from "@/lib/errors";
+import { viewerProfile } from "@/lib/meetupRestrictions";
 import { requireUser } from "@/lib/session";
 import type { MeetupDetailData } from "@/types/meetupDetail";
 import type { UserEntity } from "@/types/user";
 
 export const metadata: Metadata = { title: "Detalle de la quedada" };
+
+const NOTICES: Record<string, string> = {
+    updated: "Cambios guardados correctamente.",
+    cancelled: "La quedada se ha cancelado. Se ha avisado a las personas apuntadas.",
+};
+
+function first(value: string | string[] | undefined): string {
+    return Array.isArray(value) ? value[0] ?? "" : value ?? "";
+}
 
 type DetailState =
     | { kind: "data"; data: MeetupDetailData }
@@ -34,9 +44,17 @@ async function loadDetail(id: string, user: UserEntity): Promise<DetailState> {
     }
 }
 
-export default async function MeetupDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function MeetupDetailPage({
+    params,
+    searchParams,
+}: {
+    params: Promise<{ id: string }>;
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
     const { id } = await params;
     if (!/^\d+$/.test(id)) notFound();
+    const query = await searchParams;
+    const noticeKey = Object.keys(NOTICES).find(key => first(query[key]) === "1");
 
     const user = await requireUser(`/meetups/${id}`);
     const state = await loadDetail(id, user);
@@ -67,5 +85,11 @@ export default async function MeetupDetailPage({ params }: { params: Promise<{ i
         );
     }
 
-    return <MeetupDetail data={state.data} />;
+    return (
+        <MeetupDetail
+            data={state.data}
+            notice={noticeKey ? NOTICES[noticeKey] : undefined}
+            viewer={viewerProfile(user)}
+        />
+    );
 }

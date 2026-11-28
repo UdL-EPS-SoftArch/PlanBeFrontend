@@ -246,6 +246,7 @@ export class MeetupDetailService {
                 && (visibility !== "GROUP" || isActiveGroupMember || canManage),
             canLeave: activeParticipation && !closed,
             canEdit: canManage,
+            canDelete: canManage,
             canCancel: canManage && !closed,
             canInvite: isOrganizer && !closed,
             canComment: true,

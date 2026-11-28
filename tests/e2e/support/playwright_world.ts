@@ -19,6 +19,8 @@ declare global {
       meetupVisibilityLabel?: string;
       meetupOwner?: string;
       visitorUsername?: string;
+      otherMeetupId?: string;
+      otherMeetupTitle?: string;
     }
   }
 }

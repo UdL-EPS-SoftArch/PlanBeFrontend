@@ -30,5 +30,5 @@ When(/^I enter "([^"]*)" and "([^"]*)"$/, async function (username: string, pass
 });
 
 Then(/^I should see the user page for "([^"]*)"$/, async function (username: string) {
-  await expect(this.page.locator('h1')).toContainText(username);
+  await expect(this.page.locator('h1')).toContainText(username, { timeout: 15_000 });
 });

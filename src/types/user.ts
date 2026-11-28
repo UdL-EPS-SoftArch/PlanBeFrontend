@@ -1,5 +1,6 @@
 import { Resource } from "halfred";
 import type { Audited } from "@/types/hal";
+import type { TargetGender } from "@/types/meetup";
 
 export interface AuthorityEntity {
     authority: string;
@@ -17,12 +18,21 @@ export interface UserEntity extends Audited {
     avatarUrl?: string;
     city?: string;
     authorities?: AuthorityEntity[];
+    /** Self-visible personal data returned by `GET /identity` (not by public user endpoints). */
+    birthDate?: string;
+    age?: number;
+    gender?: TargetGender;
 }
 
 export type User = UserEntity & Resource;
 
 export function hasRole(user: Pick<UserEntity, "authorities"> | null | undefined, ...roles: Role[]): boolean {
     return !!user?.authorities?.some(a => roles.includes(a.authority as Role));
+}
+
+/** Backend user id (the username), read from the HAL self link when available. */
+export function userIdOf(user: Pick<UserEntity, "uri" | "username">): string {
+    return user.uri?.split("/").filter(Boolean).pop() || user.username;
 }
 
 /** Name to show in the UI: `displayName` when the user has set one, else the username. */

@@ -9,6 +9,7 @@ import {
     MapPin,
     MessageCircle,
     MessageSquare,
+    ShieldCheck,
     Star,
     Tag,
     UserRound,
@@ -17,6 +18,12 @@ import {
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageContainer } from "@/components/common/PageContainer";
 import { Badge } from "@/components/ui/badge";
+import { formatPrice } from "@/lib/format";
+import {
+    checkJoinEligibility,
+    meetupRestrictionLines,
+    type ViewerProfile,
+} from "@/lib/meetupRestrictions";
 import { catalogId, catalogLabel } from "@/types/meetup";
 import type { MeetupDetailData } from "@/types/meetupDetail";
 import { userLabel } from "@/types/user";
@@ -66,13 +73,23 @@ function formatTime(iso: string): string {
     });
 }
 
-function DetailItem({ icon, label, value }: { icon: ReactNode; label: string; value: ReactNode }) {
+function DetailItem({
+    icon,
+    label,
+    value,
+    testId,
+}: {
+    icon: ReactNode;
+    label: string;
+    value: ReactNode;
+    testId?: string;
+}) {
     return (
         <div className="flex gap-3">
             <span className="mt-0.5 text-ink-soft [&_svg]:size-5" aria-hidden="true">{icon}</span>
             <div>
                 <dt className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-soft">{label}</dt>
-                <dd className="mt-1 text-[15px] font-medium">{value}</dd>
+                <dd data-testid={testId} className="mt-1 text-[15px] font-medium">{value}</dd>
             </div>
         </div>
     );
@@ -101,8 +118,18 @@ function Placeholder({
 }
 
 /** Server Component: all data arrives as plain props from `src/api/meetupDetailApi.ts`. */
-export function MeetupDetail({ data }: { data: MeetupDetailData }) {
+export function MeetupDetail({
+    data,
+    notice,
+    viewer,
+}: {
+    data: MeetupDetailData;
+    notice?: string;
+    viewer: ViewerProfile;
+}) {
     const { meetup, organizer, group, tags, occupied, free, isFull, permissions, participation } = data;
+    const restrictions = meetupRestrictionLines(meetup);
+    const eligibility = checkJoinEligibility(meetup, viewer);
     const capacity = Math.max(0, meetup.capacity ?? 0);
     const percent = capacity > 0 ? Math.min(100, Math.round((occupied / capacity) * 100)) : 0;
     const location = meetup.location;
@@ -118,6 +145,12 @@ export function MeetupDetail({ data }: { data: MeetupDetailData }) {
             <Link href="/meetups" className="inline-flex items-center gap-2 text-sm font-medium text-ink-soft hover:text-foreground">
                 <ArrowLeft className="size-4" aria-hidden="true" /> Volver a quedadas
             </Link>
+
+            {notice && (
+                <p role="status" className="mt-4 rounded-lg border border-success-soft bg-success-soft px-4 py-3 text-sm font-medium text-success-soft-foreground">
+                    {notice}
+                </p>
+            )}
 
             <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
                 <div className="flex min-w-0 flex-col gap-6">
@@ -151,10 +184,24 @@ export function MeetupDetail({ data }: { data: MeetupDetailData }) {
                             />
                             <DetailItem icon={<Users />} label="Grupo" value={group?.name ?? "Sin grupo"} />
                             <DetailItem icon={<MapPin />} label="Ubicación" value={place ? <>{place}{coordinates && <span className="block text-sm font-normal text-ink-soft">{coordinates}</span>}</> : "—"} />
-                            <DetailItem icon={<Euro />} label="Precio" value={meetup.price ? `${meetup.price} €` : "Gratis"} />
+                            <DetailItem icon={<Euro />} label="Precio" value={formatPrice(meetup.price)} testId="meetup-price" />
                             <DetailItem icon={<Eye />} label="Visibilidad" value={VISIBILITY_LABELS[meetup.visibility ?? "PUBLIC"] ?? meetup.visibility ?? "—"} />
                             <DetailItem icon={<Users />} label="Aforo" value={`${capacity} ${capacity === 1 ? "plaza" : "plazas"}`} />
                         </dl>
+                    </section>
+
+                    <section aria-label="Requisitos para unirte" className="rounded-xl border bg-card p-5">
+                        <h2 className="flex items-center gap-2 font-display text-xl font-semibold">
+                            <ShieldCheck className="size-5" aria-hidden="true" /> Requisitos para unirte
+                        </h2>
+                        <ul data-testid="meetup-restrictions" className="mt-4 space-y-2 text-sm text-ink-soft">
+                            {restrictions.map(line => (
+                                <li key={line} className="flex gap-2">
+                                    <span aria-hidden="true">•</span>
+                                    <span>{line}</span>
+                                </li>
+                            ))}
+                        </ul>
                     </section>
 
                     <section aria-label="Etiquetas e intereses" className="rounded-xl border bg-card p-5">
@@ -214,6 +261,7 @@ export function MeetupDetail({ data }: { data: MeetupDetailData }) {
                         meetupId={meetup.id !== undefined ? String(meetup.id) : String(meetup.uri?.split("/").filter(Boolean).pop() ?? "")}
                         permissions={permissions}
                         participationId={participation?.id}
+                        joinEligibility={eligibility}
                     />
                 </aside>
             </div>
