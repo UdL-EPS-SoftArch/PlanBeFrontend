@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useForm, SubmitHandler } from "react-hook-form";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/app/components/authentication";
 import { useToast } from "@/components/ui/use-toast";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -13,45 +13,47 @@ import { UsersService } from "@/api/userApi";
 import { clientAuthProvider } from "@/lib/authProvider";
 
 type FormValues = {
-    oldPassword: string;
     newPassword: string;
+    confirmPassword: string;
 };
 
 export default function ChangePasswordPage() {
     const router = useRouter();
-    const { setUser, user } = useAuth();
+    const { user } = useAuth();
     const { toast } = useToast();
     const {
         register,
         handleSubmit,
         formState: { errors, isSubmitting },
-    } = useForm<FormValues>();
+        reset,
+        setError,
+    } = useForm<FormValues>({
+        mode: "onBlur",
+        reValidateMode: "onBlur",
+    });
 
     const onSubmit: SubmitHandler<FormValues> = async (data) => {
-        try {
-            const service = new UsersService(clientAuthProvider());
-            const result = await service.changePassword(data.oldPassword, data.newPassword);
+        if (!user) return;
 
-            if (result.success) {
-                toast({
-                    title: "Password changed!",
-                    description: "Your password has been updated successfully.",
-                });
-                // Refresh user session
-                const currentUser = await new UsersService(clientAuthProvider()).getCurrentUser();
-                setUser(currentUser);
-                router.push("/");
-            } else {
-                toast({
-                    title: "Error",
-                    description: result.error || "Failed to change password",
-                    variant: "destructive",
-                });
-            }
-        } catch (error: any) {
+        if (data.newPassword !== data.confirmPassword) {
+            setError("confirmPassword", { message: "Las contraseñas no coinciden" });
+            return;
+        }
+
+        const service = new UsersService(clientAuthProvider());
+        const result = await service.changePassword(user.username, data.newPassword);
+
+        if (result.success) {
+            toast({
+                title: "Contraseña cambiada",
+                description: "Tu contraseña se ha actualizado correctamente.",
+            });
+            reset({ newPassword: "", confirmPassword: "" });
+            router.push("/");
+        } else {
             toast({
                 title: "Error",
-                description: error.message || "Failed to change password",
+                description: result.error || "No se pudo cambiar la contraseña",
                 variant: "destructive",
             });
         }
@@ -63,43 +65,44 @@ export default function ChangePasswordPage() {
                 <div className="flex flex-col items-center w-full gap-6 text-center sm:items-start sm:text-left">
                     <Card className="w-full max-w-md">
                         <CardHeader>
-                            <CardTitle>change password</CardTitle>
+                            <CardTitle>Cambiar contraseña</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
-                                {errors.oldPassword && (
-                                    <p className="text-sm text-red-600 mt-1">{errors.oldPassword.message}</p>
-                                )}
-                                {errors.newPassword && (
-                                    <p className="text-sm text-red-600 mt-1">{errors.newPassword.message}</p>
-                                )}
-
                                 <div>
-                                    <Label htmlFor="oldPassword">Old password</Label>
-                                    <Input
-                                        id="oldPassword"
-                                        type="password"
-                                        {...register("oldPassword", {
-                                            required: "Old password is required",
-                                        })}
-                                    />
-                                </div>
-
-                                <div>
-                                    <Label htmlFor="newPassword">New password</Label>
+                                    <Label htmlFor="newPassword">Nueva contraseña</Label>
                                     <Input
                                         id="newPassword"
                                         type="password"
                                         {...register("newPassword", {
-                                            required: "New password is required",
-                                            minLength: { value: 8, message: "Minimum 8 characters" },
-                                            maxLength: { value: 256, message: "Maximum 256 characters" },
+                                            required: "La contraseña es obligatoria",
+                                            minLength: { value: 8, message: "Mínimo 8 caracteres" },
+                                            maxLength: { value: 256, message: "Máximo 256 caracteres" },
                                         })}
                                     />
+                                    {errors.newPassword && (
+                                        <p className="text-sm text-red-600 mt-1">
+                                            {errors.newPassword.message}
+                                        </p>
+                                    )}
                                 </div>
-
+                                <div>
+                                    <Label htmlFor="confirmPassword">Confirmar contraseña</Label>
+                                    <Input
+                                        id="confirmPassword"
+                                        type="password"
+                                        {...register("confirmPassword", {
+                                            required: "Confirma la contraseña",
+                                        })}
+                                    />
+                                    {errors.confirmPassword && (
+                                        <p className="text-sm text-red-600 mt-1">
+                                            {errors.confirmPassword.message}
+                                        </p>
+                                    )}
+                                </div>
                                 <Button type="submit" className="mt-2 w-full" disabled={isSubmitting}>
-                                    {isSubmitting ? "Updating..." : "Change password"}
+                                    {isSubmitting ? "Actualizando…" : "Cambiar contraseña"}
                                 </Button>
                             </form>
                         </CardContent>

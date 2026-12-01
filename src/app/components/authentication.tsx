@@ -32,7 +32,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
             return current;
         } catch {
             // An invalid or expired cookie must not leave the app in a broken half-logged state.
-            deleteCookie(AUTH_COOKIE);
+            deleteCookie(AUTH_COOKIE, { path: "/" });
             setUser(null);
             return null;
         } finally {
@@ -46,7 +46,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
             .getCurrentUser()
             .then(current => { if (active) setUser(current); })
             .catch(() => {
-                deleteCookie(AUTH_COOKIE);
+                deleteCookie(AUTH_COOKIE, { path: "/" });
                 if (active) setUser(null);
             })
             .finally(() => { if (active) setLoading(false); });
