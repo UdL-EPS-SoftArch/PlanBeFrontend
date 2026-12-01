@@ -4,8 +4,10 @@ import React, { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { UsersService } from "@/api/userApi";
+import { InterestService } from "@/api/interestApi";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { User, UserFormData, hasRole } from "@/types/user";
+import { Interest } from "@/types/interest";
 import { RequireAuth } from "@/components/common/RequireAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +37,8 @@ function UserDetail() {
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [ageError, setAgeError] = useState<string | null>(null);
+    const [availableInterests, setAvailableInterests] = useState<Interest[]>([]);
+    const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
 
     const { register, handleSubmit, reset, formState: { errors }, watch } = useForm<UserFormData>({
         defaultValues: {
@@ -83,6 +87,7 @@ function UserDetail() {
 
     const authProvider = clientAuthProvider();
     const usersService = new UsersService(authProvider);
+    const interestService = new InterestService(authProvider);
 
     useEffect(() => {
         let active = true;
@@ -102,11 +107,24 @@ function UserDetail() {
                         birthDate: data.birthDate || '',
                         gender: data.gender || '',
                     });
+
+                    // Load user interests
+                    const userInterests = await usersService.getUserInterests(userId);
+                    if (active) setSelectedInterests(userInterests);
                 }
             } catch (err) {
                 console.error(err);
             } finally {
                 if (active) setLoading(false);
+            }
+        };
+
+        const loadInterests = async () => {
+            try {
+                const interests = await interestService.getInterests();
+                if (active) setAvailableInterests(interests);
+            } catch (err) {
+                console.error('Error loading interests:', err);
             }
         };
 
@@ -122,10 +140,11 @@ function UserDetail() {
         };
 
         loadUser();
+        loadInterests();
         checkCurrentUser();
 
         return () => { active = false; };
-    }, [userId, usersService, reset]);
+    }, [userId, usersService, interestService, reset]);
 
     // Show success message if updated param is present
     useEffect(() => {
@@ -157,6 +176,13 @@ function UserDetail() {
             if (validationErrors && Object.keys(validationErrors).length > 0) {
                 setErrorMessage(Object.values(validationErrors).join(', '));
             } else {
+                // Save interests
+                try {
+                    await usersService.setUserInterests(userId, selectedInterests);
+                } catch (err) {
+                    console.error('Error saving interests:', err);
+                }
+
                 // Reload user and redirect with success param
                 const updatedUser = await usersService.getUserById(userId);
                 setUser(updatedUser);
@@ -469,6 +495,38 @@ function UserDetail() {
                                     onCheckedChange={setShowPersonalData}
                                     data-testid="privacy-switch"
                                 />
+                            </div>
+                        </div>
+
+                        {/* Interests */}
+                        <div className="border-t pt-6 mt-6">
+                            <h2 className="text-lg font-semibold mb-4">Intereses</h2>
+                            <div className="space-y-2 max-h-64 overflow-y-auto">
+                                {availableInterests.length === 0 ? (
+                                    <p className="text-gray-500 text-sm">No hay intereses disponibles</p>
+                                ) : (
+                                    availableInterests.map((interest) => (
+                                        <label
+                                            key={interest.uri}
+                                            className="flex items-center gap-2 cursor-pointer p-2 hover:bg-gray-50 dark:hover:bg-gray-800 rounded"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedInterests.includes(interest.uri!)}
+                                                onChange={(e) => {
+                                                    if (e.target.checked) {
+                                                        setSelectedInterests([...selectedInterests, interest.uri!]);
+                                                    } else {
+                                                        setSelectedInterests(selectedInterests.filter(uri => uri !== interest.uri!));
+                                                    }
+                                                }}
+                                                className="w-4 h-4"
+                                                data-testid={`interest-checkbox-${interest.id}`}
+                                            />
+                                            <span className="text-sm">{interest.name}</span>
+                                        </label>
+                                    ))
+                                )}
                             </div>
                         </div>
 
