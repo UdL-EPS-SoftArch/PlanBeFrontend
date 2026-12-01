@@ -1,11 +1,19 @@
 "use client";
 
+"use client";
+
 import React, { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
+import { useForm } from "react-hook-form";
 import { UsersService } from "@/api/userApi";
 import { clientAuthProvider } from "@/lib/authProvider";
-import { User } from "@/types/user";
+import { User, UserFormData, hasRole } from "@/types/user";
 import { RequireAuth } from "@/components/common/RequireAuth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, CheckCircle } from "lucide-react";
 
 export default function UserDetailPage() {
     return (
@@ -17,20 +25,104 @@ export default function UserDetailPage() {
 
 function UserDetail() {
     const params = useParams();
+    const searchParams = useSearchParams();
     const userId = params?.id as string;
 
     const [user, setUser] = useState<User | null>(null);
+    const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
+    const [isEditing, setIsEditing] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
+    const [successMessage, setSuccessMessage] = useState<string | null>(null);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+    const { register, handleSubmit, reset, formState: { errors }, watch } = useForm<UserFormData>({
+        defaultValues: {
+            username: '',
+            email: '',
+            displayName: '',
+            bio: '',
+            city: '',
+            avatarUrl: '',
+        }
+    });
+
+    const authProvider = clientAuthProvider();
+    const usersService = new UsersService(authProvider);
 
     useEffect(() => {
         let active = true;
-        new UsersService(clientAuthProvider())
-            .getUserById(userId)
-            .then(data => { if (active) setUser(data); })
-            .catch(err => console.error(err))
-            .finally(() => { if (active) setLoading(false); });
+        const loadUser = async () => {
+            try {
+                const data = await usersService.getUserById(userId);
+                if (active) {
+                    setUser(data);
+                    reset({
+                        username: data.username || '',
+                        email: data.email || '',
+                        displayName: data.displayName || '',
+                        bio: data.bio || '',
+                        city: data.city || '',
+                        avatarUrl: data.avatarUrl || '',
+                    });
+                }
+            } catch (err) {
+                console.error(err);
+            } finally {
+                if (active) setLoading(false);
+            }
+        };
+
+        const checkCurrentUser = async () => {
+            try {
+                const current = await usersService.getCurrentUser();
+                if (active && current) {
+                    setCurrentUser(current);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        };
+
+        loadUser();
+        checkCurrentUser();
+
         return () => { active = false; };
-    }, [userId]);
+    }, [userId, usersService, reset]);
+
+    // Show success message if updated param is present
+    useEffect(() => {
+        if (searchParams.get('updated') === '1') {
+            setSuccessMessage('Perfil actualizado correctamente.');
+            const timer = setTimeout(() => setSuccessMessage(null), 5000);
+            return () => clearTimeout(timer);
+        }
+    }, [searchParams]);
+
+    const canEdit = currentUser && (currentUser.username === userId || hasRole(currentUser, 'ROLE_ADMIN'));
+
+    const onSubmit = async (data: UserFormData) => {
+        setIsSaving(true);
+        setErrorMessage(null);
+        try {
+            const { errors: validationErrors } = await usersService.updateUser(userId, data);
+            if (validationErrors && Object.keys(validationErrors).length > 0) {
+                setErrorMessage(Object.values(validationErrors).join(', '));
+            } else {
+                // Reload user and redirect with success param
+                const updatedUser = await usersService.getUserById(userId);
+                setUser(updatedUser);
+                setIsEditing(false);
+                window.history.replaceState({}, '', `?updated=1`);
+                setSuccessMessage('Perfil actualizado correctamente.');
+                setTimeout(() => setSuccessMessage(null), 5000);
+            }
+        } catch (err) {
+            setErrorMessage(err instanceof Error ? err.message : 'Error al actualizar el perfil');
+        } finally {
+            setIsSaving(false);
+        }
+    };
 
     if (loading) {
         return (
@@ -48,21 +140,230 @@ function UserDetail() {
         );
     }
 
+    const isProfileIncomplete = !user.displayName && !user.bio && !user.city && !user.avatarUrl;
+
     return (
         <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-            <main
-                className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-16 bg-white dark:bg-black sm:items-start">
-                <div className="flex flex-col items-center w-full gap-6 text-center sm:items-start sm:text-left">
-                    <div className="space-y-4 w-full">
-                        <h1 className="text-2xl font-semibold">{user.username}</h1>
+            <main className="flex min-h-screen w-full max-w-3xl flex-col py-16 px-16 bg-white dark:bg-black">
+                {successMessage && (
+                    <Alert className="w-full mb-6 border-green-200 bg-green-50 dark:bg-green-900/20">
+                        <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400" />
+                        <AlertDescription className="text-green-800 dark:text-green-200" data-testid="success-message">
+                            {successMessage}
+                        </AlertDescription>
+                    </Alert>
+                )}
 
+                {errorMessage && (
+                    <Alert className="w-full mb-6 border-red-200 bg-red-50 dark:bg-red-900/20">
+                        <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
+                        <AlertDescription className="text-red-800 dark:text-red-200">
+                            {errorMessage}
+                        </AlertDescription>
+                    </Alert>
+                )}
+
+                {!isEditing ? (
+                    // View mode
+                    <div className="flex flex-col gap-8">
+                        {/* Empty State */}
+                        {isProfileIncomplete && canEdit && (
+                            <Alert className="border-yellow-200 bg-yellow-50 dark:bg-yellow-900/20">
+                                <AlertCircle className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
+                                <AlertDescription className="text-yellow-800 dark:text-yellow-200">
+                                    Tu perfil está incompleto. Complétalo para que otros usuarios puedan conocerte mejor.
+                                </AlertDescription>
+                            </Alert>
+                        )}
+
+                        {/* Avatar */}
+                        {user.avatarUrl ? (
+                            <div data-testid="profile-avatar" className="flex justify-center sm:justify-start">
+                                <img
+                                    src={user.avatarUrl}
+                                    alt={user.displayName || user.username}
+                                    className="h-24 w-24 rounded-full object-cover"
+                                    onError={(e) => {
+                                        (e.target as HTMLImageElement).style.display = 'none';
+                                    }}
+                                />
+                            </div>
+                        ) : (
+                            <div data-testid="profile-avatar" className="h-24 w-24 rounded-full bg-gray-300 dark:bg-gray-700 flex items-center justify-center">
+                                <span className="text-gray-600 dark:text-gray-400">No avatar</span>
+                            </div>
+                        )}
+
+                        {/* Display Name */}
+                        <div>
+                            <h1 className="text-2xl font-semibold">
+                                <span data-testid="profile-display-name">
+                                    {user.displayName || user.username}
+                                </span>
+                            </h1>
+                        </div>
+
+                        {/* Username */}
+                        <div>
+                            <p className="text-gray-600 dark:text-gray-400">@{user.username}</p>
+                        </div>
+
+                        {/* Email */}
                         {user.email && (
-                            <p className="text-gray-700">
-                                <strong>Email:</strong> {user.email}
-                            </p>
+                            <div>
+                                <p className="text-gray-700 dark:text-gray-300">
+                                    <strong>Email:</strong> {user.email}
+                                </p>
+                            </div>
+                        )}
+
+                        {/* Bio */}
+                        {user.bio && (
+                            <div>
+                                <p className="text-gray-700 dark:text-gray-300">
+                                    <strong>Bio:</strong> <span data-testid="profile-bio">{user.bio}</span>
+                                </p>
+                            </div>
+                        )}
+
+                        {/* City */}
+                        {user.city && (
+                            <div>
+                                <p className="text-gray-700 dark:text-gray-300">
+                                    <strong>City:</strong> <span data-testid="profile-city">{user.city}</span>
+                                </p>
+                            </div>
+                        )}
+
+                        {/* Interests as Badges */}
+                        {user.interests && user.interests.length > 0 && (
+                            <div>
+                                <p className="text-gray-700 dark:text-gray-300 font-semibold mb-2">Intereses:</p>
+                                <div className="flex flex-wrap gap-2">
+                                    {user.interests.map((interest) => (
+                                        <span
+                                            key={interest}
+                                            className="px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded-full text-sm"
+                                            data-testid="interest-badge"
+                                        >
+                                            {interest}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Edit Button */}
+                        {canEdit && (
+                            <div className="pt-4">
+                                <Button
+                                    data-testid="edit-profile-button"
+                                    onClick={() => setIsEditing(true)}
+                                >
+                                    Editar Perfil
+                                </Button>
+                            </div>
                         )}
                     </div>
-                </div>
+                ) : (
+                    // Edit mode
+                    <form
+                        onSubmit={handleSubmit(onSubmit)}
+                        data-testid="profile-form"
+                        className="space-y-6"
+                    >
+                        <h1 className="text-2xl font-semibold">Editar Perfil</h1>
+
+                        {/* Display Name */}
+                        <div>
+                            <label htmlFor="displayName" className="block text-sm font-medium mb-2">
+                                Nombre que se mostrará (máx. 50 caracteres)
+                            </label>
+                            <Input
+                                id="displayName"
+                                type="text"
+                                placeholder="Tu nombre de perfil"
+                                maxLength={50}
+                                {...register('displayName')}
+                            />
+                            {errors.displayName && (
+                                <p className="text-red-600 text-sm mt-1">{errors.displayName.message}</p>
+                            )}
+                        </div>
+
+                        {/* Bio */}
+                        <div>
+                            <label htmlFor="bio" className="block text-sm font-medium mb-2">
+                                Bio (máx. 500 caracteres)
+                            </label>
+                            <Textarea
+                                id="bio"
+                                placeholder="Cuéntanos sobre ti"
+                                maxLength={500}
+                                {...register('bio')}
+                                rows={4}
+                            />
+                            {errors.bio && (
+                                <p className="text-red-600 text-sm mt-1">{errors.bio.message}</p>
+                            )}
+                        </div>
+
+                        {/* City */}
+                        <div>
+                            <label htmlFor="city" className="block text-sm font-medium mb-2">
+                                Ciudad (máx. 100 caracteres)
+                            </label>
+                            <Input
+                                id="city"
+                                type="text"
+                                placeholder="Tu ciudad"
+                                maxLength={100}
+                                {...register('city')}
+                            />
+                            {errors.city && (
+                                <p className="text-red-600 text-sm mt-1">{errors.city.message}</p>
+                            )}
+                        </div>
+
+                        {/* Avatar URL */}
+                        <div>
+                            <label htmlFor="avatarUrl" className="block text-sm font-medium mb-2">
+                                URL del Avatar
+                            </label>
+                            <Input
+                                id="avatarUrl"
+                                type="url"
+                                placeholder="https://ejemplo.com/avatar.jpg"
+                                {...register('avatarUrl')}
+                            />
+                            {errors.avatarUrl && (
+                                <p className="text-red-600 text-sm mt-1">{errors.avatarUrl.message}</p>
+                            )}
+                        </div>
+
+                        {/* Form Actions */}
+                        <div className="flex gap-3 pt-4">
+                            <Button
+                                type="submit"
+                                data-testid="submit-profile"
+                                disabled={isSaving}
+                            >
+                                {isSaving ? 'Guardando...' : 'Guardar Cambios'}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => {
+                                    setIsEditing(false);
+                                    reset();
+                                }}
+                                disabled={isSaving}
+                            >
+                                Cancelar
+                            </Button>
+                        </div>
+                    </form>
+                )}
             </main>
         </div>
     );
