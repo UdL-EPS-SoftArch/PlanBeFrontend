@@ -39,6 +39,7 @@ export default function RegistrationPage() {
         const userData: UserFormData = {
             username: data.username,
             email: data.email,
+            password: data.password,
             displayName: data.displayName,
         };
 
