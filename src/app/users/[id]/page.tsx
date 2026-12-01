@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, CheckCircle } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 
 export default function UserDetailPage() {
     return (
@@ -47,6 +48,8 @@ function UserDetail() {
             gender: '',
         }
     });
+
+    const [showPersonalData, setShowPersonalData] = useState(user?.showPersonalData ?? true);
 
     const birthDate = watch('birthDate');
 
@@ -88,6 +91,7 @@ function UserDetail() {
                 const data = await usersService.getUserById(userId);
                 if (active) {
                     setUser(data);
+                    setShowPersonalData(data.showPersonalData ?? true);
                     reset({
                         username: data.username || '',
                         email: data.email || '',
@@ -148,13 +152,15 @@ function UserDetail() {
         setIsSaving(true);
         setErrorMessage(null);
         try {
-            const { errors: validationErrors } = await usersService.updateUser(userId, data);
+            const submitData = { ...data, showPersonalData };
+            const { errors: validationErrors } = await usersService.updateUser(userId, submitData);
             if (validationErrors && Object.keys(validationErrors).length > 0) {
                 setErrorMessage(Object.values(validationErrors).join(', '));
             } else {
                 // Reload user and redirect with success param
                 const updatedUser = await usersService.getUserById(userId);
                 setUser(updatedUser);
+                setShowPersonalData(updatedUser.showPersonalData ?? true);
                 setIsEditing(false);
                 window.history.replaceState({}, '', `?updated=1`);
                 setSuccessMessage('Perfil actualizado correctamente.');
@@ -443,6 +449,27 @@ function UserDetail() {
                             {errors.gender && (
                                 <p className="text-red-600 text-sm mt-1">{errors.gender.message}</p>
                             )}
+                        </div>
+
+                        {/* Privacy Settings */}
+                        <div className="border-t pt-6 mt-6">
+                            <h2 className="text-lg font-semibold mb-4">Privacidad</h2>
+                            <div className="flex items-center justify-between">
+                                <div className="flex-1">
+                                    <label htmlFor="showPersonalData" className="text-sm font-medium">
+                                        Mostrar fecha de nacimiento y género en mi perfil público
+                                    </label>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                        Cuando está activado, otros usuarios pueden ver tu edad y género. Los administradores siempre ven esta información.
+                                    </p>
+                                </div>
+                                <Switch
+                                    id="showPersonalData"
+                                    checked={showPersonalData}
+                                    onCheckedChange={setShowPersonalData}
+                                    data-testid="privacy-switch"
+                                />
+                            </div>
                         </div>
 
                         {/* Form Actions */}
