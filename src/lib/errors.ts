@@ -63,7 +63,19 @@ export async function toHalError(res: Response): Promise<HalError> {
 
 /** User-facing message for anything caught in a `try/catch` around a service call. */
 export function getErrorMessage(error: unknown, fallback = "Algo ha ido mal. Inténtalo de nuevo."): string {
-    if (error instanceof HalError) return error.message;
+    if (error instanceof HalError) {
+        // Spring Security returns "Access Denied"/"Forbidden" in English; keep the UI consistent.
+        if (error.status === 403 && /access denied|forbidden/i.test(error.message)) {
+            return DEFAULT_MESSAGES[403];
+        }
+        if (/does not meet age requirements/i.test(error.message)) {
+            return "No cumples los requisitos de edad de la quedada.";
+        }
+        if (/does not meet gender requirements/i.test(error.message)) {
+            return "No cumples los requisitos de género de la quedada.";
+        }
+        return error.message;
+    }
     if (error instanceof TypeError) return "No se puede conectar con el servidor.";
     if (error instanceof Error && error.message) return error.message;
     return fallback;
