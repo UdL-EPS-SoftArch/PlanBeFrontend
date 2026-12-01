@@ -1,7 +1,5 @@
 "use client";
 
-"use client";
-
 import React, { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -35,6 +33,7 @@ function UserDetail() {
     const [isSaving, setIsSaving] = useState(false);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [ageError, setAgeError] = useState<string | null>(null);
 
     const { register, handleSubmit, reset, formState: { errors }, watch } = useForm<UserFormData>({
         defaultValues: {
@@ -44,8 +43,40 @@ function UserDetail() {
             bio: '',
             city: '',
             avatarUrl: '',
+            birthDate: '',
+            gender: '',
         }
     });
+
+    const birthDate = watch('birthDate');
+
+    // Calculate age and validate minimum age
+    const calculateAge = (dateString: string | undefined): number | null => {
+        if (!dateString) return null;
+        try {
+            const birthDateObj = new Date(dateString);
+            const today = new Date();
+            let age = today.getFullYear() - birthDateObj.getFullYear();
+            const monthDiff = today.getMonth() - birthDateObj.getMonth();
+            if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDateObj.getDate())) {
+                age--;
+            }
+            return age;
+        } catch {
+            return null;
+        }
+    };
+
+    const currentAge = calculateAge(birthDate);
+
+    // Validate minimum age on birth date change
+    useEffect(() => {
+        if (currentAge !== null && currentAge < 18) {
+            setAgeError('Debes tener al menos 18 años.');
+        } else {
+            setAgeError(null);
+        }
+    }, [currentAge]);
 
     const authProvider = clientAuthProvider();
     const usersService = new UsersService(authProvider);
@@ -64,6 +95,8 @@ function UserDetail() {
                         bio: data.bio || '',
                         city: data.city || '',
                         avatarUrl: data.avatarUrl || '',
+                        birthDate: data.birthDate || '',
+                        gender: data.gender || '',
                     });
                 }
             } catch (err) {
@@ -100,8 +133,18 @@ function UserDetail() {
     }, [searchParams]);
 
     const canEdit = currentUser && (currentUser.username === userId || hasRole(currentUser, 'ROLE_ADMIN'));
+    const canViewPersonalData = user?.showPersonalData !== false || canEdit;
 
     const onSubmit = async (data: UserFormData) => {
+        // Validate age before submitting
+        if (data.birthDate) {
+            const age = calculateAge(data.birthDate);
+            if (age !== null && age < 18) {
+                setErrorMessage('Debes tener al menos 18 años para registrarte.');
+                return;
+            }
+        }
+
         setIsSaving(true);
         setErrorMessage(null);
         try {
@@ -141,6 +184,7 @@ function UserDetail() {
     }
 
     const isProfileIncomplete = !user.displayName && !user.bio && !user.city && !user.avatarUrl;
+    const displayAge = user.age && canViewPersonalData ? user.age : null;
 
     return (
         <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
@@ -231,6 +275,24 @@ function UserDetail() {
                             <div>
                                 <p className="text-gray-700 dark:text-gray-300">
                                     <strong>City:</strong> <span data-testid="profile-city">{user.city}</span>
+                                </p>
+                            </div>
+                        )}
+
+                        {/* Age (only if visible) */}
+                        {displayAge !== null && (
+                            <div>
+                                <p className="text-gray-700 dark:text-gray-300">
+                                    <strong>Edad:</strong> <span data-testid="profile-age">{displayAge}</span> años
+                                </p>
+                            </div>
+                        )}
+
+                        {/* Gender (only if visible) */}
+                        {user.gender && canViewPersonalData && (
+                            <div>
+                                <p className="text-gray-700 dark:text-gray-300">
+                                    <strong>Género:</strong> <span data-testid="profile-gender">{formatGender(user.gender)}</span>
                                 </p>
                             </div>
                         )}
@@ -341,12 +403,54 @@ function UserDetail() {
                             )}
                         </div>
 
+                        {/* Birth Date */}
+                        <div>
+                            <label htmlFor="birthDate" className="block text-sm font-medium mb-2">
+                                Fecha de Nacimiento
+                            </label>
+                            <Input
+                                id="birthDate"
+                                type="date"
+                                {...register('birthDate')}
+                            />
+                            {ageError && (
+                                <p className="text-red-600 text-sm mt-1">{ageError}</p>
+                            )}
+                            {currentAge !== null && currentAge >= 18 && (
+                                <p className="text-gray-600 text-sm mt-1">Edad: {currentAge} años</p>
+                            )}
+                            {errors.birthDate && (
+                                <p className="text-red-600 text-sm mt-1">{errors.birthDate.message}</p>
+                            )}
+                        </div>
+
+                        {/* Gender */}
+                        <div>
+                            <label htmlFor="gender" className="block text-sm font-medium mb-2">
+                                Género
+                            </label>
+                            <select
+                                id="gender"
+                                {...register('gender')}
+                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                            >
+                                <option value="">Selecciona tu género</option>
+                                <option value="MALE">Hombre</option>
+                                <option value="FEMALE">Mujer</option>
+                                <option value="NON_BINARY">No binario</option>
+                                <option value="UNDISCLOSED">Prefiero no decirlo</option>
+                            </select>
+                            {errors.gender && (
+                                <p className="text-red-600 text-sm mt-1">{errors.gender.message}</p>
+                            )}
+                        </div>
+
                         {/* Form Actions */}
                         <div className="flex gap-3 pt-4">
                             <Button
                                 type="submit"
                                 data-testid="submit-profile"
-                                disabled={isSaving}
+                                disabled={isSaving || ageError !== null}
                             >
                                 {isSaving ? 'Guardando...' : 'Guardar Cambios'}
                             </Button>
@@ -356,6 +460,7 @@ function UserDetail() {
                                 onClick={() => {
                                     setIsEditing(false);
                                     reset();
+                                    setAgeError(null);
                                 }}
                                 disabled={isSaving}
                             >
@@ -367,4 +472,14 @@ function UserDetail() {
             </main>
         </div>
     );
+}
+
+function formatGender(gender: string): string {
+    const genderMap: Record<string, string> = {
+        'MALE': 'Hombre',
+        'FEMALE': 'Mujer',
+        'NON_BINARY': 'No binario',
+        'UNDISCLOSED': 'Prefiero no decirlo',
+    };
+    return genderMap[gender] || gender;
 }
