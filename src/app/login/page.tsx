@@ -45,7 +45,7 @@ function LoginForm() {
             const authorization = `Basic ${btoa(`${data.username}:${data.password}`)}`;
             setCookie("MYAPP_AUTH", authorization, {
                 path: "/",
-                secure: true,
+                secure: process.env.NODE_ENV === 'production',
                 sameSite: "lax",
                 httpOnly: false,
                 maxAge: 60 * 60 * 24 * 7, // 7 days

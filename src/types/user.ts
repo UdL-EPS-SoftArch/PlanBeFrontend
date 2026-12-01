@@ -18,9 +18,6 @@ export interface UserEntity extends Audited {
     avatarUrl?: string;
     city?: string;
     showPersonalData?: boolean;
-    birthDate?: string;
-    age?: number;
-    gender?: string;
     interests?: string[];
     authorities?: AuthorityEntity[];
     /** Self-visible personal data returned by `GET /identity` (not by public user endpoints). */
@@ -47,6 +44,7 @@ export interface UserValidationErrors {
 export interface UserFormData {
     username: string;
     email: string;
+    password: string;
     displayName?: string;
     bio?: string;
     avatarUrl?: string;
