@@ -43,6 +43,7 @@ export interface UserValidationErrors {
 export interface UserFormData {
     username: string;
     email: string;
+    password: string;
     displayName?: string;
     bio?: string;
     avatarUrl?: string;

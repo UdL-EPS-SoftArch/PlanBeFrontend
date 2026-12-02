@@ -157,12 +157,12 @@ export class UsersService {
         }
     }
 
-    async changePassword(oldPassword: string, newPassword: string): Promise<{ success: boolean; error?: string }> {
+    async changePassword(userId: string, newPassword: string): Promise<{ success: boolean; error?: string }> {
         if (!await this.authProvider.getAuth()) {
             return { success: false, error: "No autenticado" };
         }
         try {
-            await postHal('/users/password', { oldPassword, newPassword }, this.authProvider);
+            await patchHal(`/users/${userId}`, { password: newPassword }, this.authProvider);
             return { success: true };
         } catch (error: any) {
             if (error instanceof HalError) {
