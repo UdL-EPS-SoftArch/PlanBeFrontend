@@ -18,12 +18,11 @@ export interface UserEntity extends Audited {
     avatarUrl?: string;
     city?: string;
     showPersonalData?: boolean;
-    interests?: string[];
-    authorities?: AuthorityEntity[];
-    /** Self-visible personal data returned by `GET /identity` (not by public user endpoints). */
     birthDate?: string;
     age?: number;
     gender?: TargetGender;
+    interests?: string[];
+    authorities?: AuthorityEntity[];
 }
 
 export type User = UserEntity & Resource;

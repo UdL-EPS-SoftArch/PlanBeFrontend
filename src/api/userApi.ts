@@ -4,6 +4,47 @@ import { HalError } from "@/lib/errors";
 import { User, UserValidationErrors, FieldError, UserFormData } from "@/types/user";
 import halfred, { Resource } from "halfred";
 
+async function putHal(url: string, body: string, authProvider: AuthProvider, contentType: string = 'application/json'): Promise<Resource> {
+    const auth = await authProvider.getAuth();
+    if (!auth) throw new Error('Not authenticated');
+
+    const response = await fetch(url, {
+        method: 'PUT',
+        headers: {
+            'Authorization': auth,
+            'Content-Type': contentType,
+            'Accept': 'application/hal+json',
+        },
+        body,
+    });
+
+    if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`HTTP ${response.status}: ${text}`);
+    }
+
+    const data = await response.json();
+    return halfred.parse(data);
+}
+
+async function deleteHal(url: string, authProvider: AuthProvider): Promise<void> {
+    const auth = await authProvider.getAuth();
+    if (!auth) throw new Error('Not authenticated');
+
+    const response = await fetch(url, {
+        method: 'DELETE',
+        headers: {
+            'Authorization': auth,
+            'Accept': 'application/hal+json',
+        },
+    });
+
+    if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`HTTP ${response.status}: ${text}`);
+    }
+}
+
 export class UsersService {
     constructor(private authProvider: AuthProvider) {
     }
@@ -129,5 +170,25 @@ export class UsersService {
             }
             return { success: false, error: error.message || "Error desconocido" };
         }
+    }
+
+    async getUserInterests(userId: string): Promise<string[]> {
+        try {
+            const resource = await getHal(`/users/${userId}/interests`, this.authProvider);
+            const interests = resource.embeddedArray('interests') || [];
+            return interests.map((interest: any) => interest.uri || interest.link('self')?.href || '').filter(Boolean);
+        } catch (error) {
+            console.error('Error loading user interests:', error);
+            return [];
+        }
+    }
+
+    async setUserInterests(userId: string, interestUris: string[]): Promise<void> {
+        const textUriList = interestUris.join('\n');
+        await putHal(`/users/${userId}/interests`, textUriList, this.authProvider, 'text/uri-list');
+    }
+
+    async removeUserInterest(userId: string, interestId: string): Promise<void> {
+        await deleteHal(`/users/${userId}/interests/${interestId}`, this.authProvider);
     }
 }
