@@ -11,7 +11,7 @@ import { getErrorMessage, HalError } from "@/lib/errors";
 import { viewerProfile } from "@/lib/meetupRestrictions";
 import { requireUser } from "@/lib/session";
 import type { MeetupDetailData } from "@/types/meetupDetail";
-import type { UserEntity } from "@/types/user";
+import { hasRole, type UserEntity } from "@/types/user";
 
 export const metadata: Metadata = { title: "Detalle de la quedada" };
 
@@ -90,6 +90,12 @@ export default async function MeetupDetailPage({
             data={state.data}
             notice={noticeKey ? NOTICES[noticeKey] : undefined}
             viewer={viewerProfile(user)}
+            commentViewer={{
+                username: user.username,
+                displayName: user.displayName,
+                avatarUrl: user.avatarUrl,
+                isAdmin: hasRole(user, "ROLE_ADMIN"),
+            }}
         />
     );
 }

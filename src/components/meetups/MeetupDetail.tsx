@@ -7,7 +7,6 @@ import {
     Euro,
     Eye,
     MapPin,
-    MessageCircle,
     MessageSquare,
     Repeat2,
     ShieldCheck,
@@ -16,6 +15,7 @@ import {
     UserRound,
     Users,
 } from "lucide-react";
+import { CommentSection, type CommentViewer } from "@/components/comments/CommentSection";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageContainer } from "@/components/common/PageContainer";
 import { Badge } from "@/components/ui/badge";
@@ -134,10 +134,13 @@ export function MeetupDetail({
     data,
     notice,
     viewer,
+    commentViewer,
 }: {
     data: MeetupDetailData;
     notice?: string;
     viewer: ViewerProfile;
+    /** Signed-in user as seen by the comments section (`null` for anonymous visitors). */
+    commentViewer: CommentViewer | null;
 }) {
     const { meetup, organizer, group, tags, occupied, free, isFull, permissions, participation, previousOccurrence } = data;
     const recurrence = recurrenceLabel(meetup.recurrence);
@@ -145,6 +148,7 @@ export function MeetupDetail({
     const eligibility = checkJoinEligibility(meetup, viewer);
     const capacity = Math.max(0, meetup.capacity ?? 0);
     const percent = capacity > 0 ? Math.min(100, Math.round((occupied / capacity) * 100)) : 0;
+    const meetupId = meetup.id !== undefined ? String(meetup.id) : String(meetup.uri?.split("/").filter(Boolean).pop() ?? "");
     const location = meetup.location;
     const place = [location?.name, location?.address, location?.city].filter(Boolean).join(" · ");
     const coordinates = location?.latitude !== undefined && location?.longitude !== undefined
@@ -259,11 +263,10 @@ export function MeetupDetail({
                         )}
                     </section>
 
-                    <Placeholder
-                        id="comentarios"
-                        title="Comentarios"
-                        description="Aquí podrás leer y escribir comentarios cuando se active la sección de comentarios."
-                        icon={<MessageCircle />}
+                    <CommentSection
+                        meetupId={meetupId}
+                        canComment={permissions.canComment}
+                        viewer={commentViewer}
                     />
                     <Placeholder
                         id="valoraciones"
@@ -300,7 +303,7 @@ export function MeetupDetail({
                     </section>
 
                     <MeetupActions
-                        meetupId={meetup.id !== undefined ? String(meetup.id) : String(meetup.uri?.split("/").filter(Boolean).pop() ?? "")}
+                        meetupId={meetupId}
                         permissions={permissions}
                         participationId={participation?.id}
                         joinEligibility={eligibility}
