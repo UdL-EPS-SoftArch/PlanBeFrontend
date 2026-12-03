@@ -15,10 +15,12 @@ services:
     volumes:
       - spring-template-data:/data
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/api/users"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      # Checks that Spring is listening on 8080 (no curl needed in the JRE image)
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
     profiles:
       - backend
 
