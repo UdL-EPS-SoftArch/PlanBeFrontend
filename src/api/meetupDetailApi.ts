@@ -18,6 +18,7 @@ import type {
 import type { ParticipationEntity } from "@/types/participation";
 import { isActiveParticipation } from "@/types/participation";
 import { hasRole, type UserEntity } from "@/types/user";
+import { statusAllowsComments } from "@/types/comment";
 
 type GroupMemberView = {
     username?: string;
@@ -274,7 +275,7 @@ export class MeetupDetailService {
             canDelete: canManage,
             canCancel: canManage && !closed,
             canInvite: isOrganizer && !closed,
-            canComment: true,
+            canComment: statusAllowsComments(status),
             canRate: status === "FINISHED" && participation?.status === "CONFIRMED",
             canChat: participation?.status === "CONFIRMED",
         };
