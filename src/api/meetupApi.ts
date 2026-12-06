@@ -79,8 +79,13 @@ export class MeetupService {
         return this.readMeetups(await getHal(path, this.authProvider));
     }
 
-    /** `GET /meetups/search/recommended`: the backend selects by the authenticated user. */
-    async getRecommended(): Promise<Meetup[]> {
+    /**
+     * `GET /meetups/search/recommended` (RF-9): PUBLIC and OPEN upcoming meetups in the user's city
+     * that match one of their interests, soonest first. The backend selects by the authenticated
+     * user, so without a session there is nothing to ask for and no request is sent.
+     */
+    async getRecommendedMeetups(): Promise<Meetup[]> {
+        if (!await this.authProvider.getAuth()) return [];
         return this.readMeetups(await getHal("/meetups/search/recommended", this.authProvider));
     }
 
