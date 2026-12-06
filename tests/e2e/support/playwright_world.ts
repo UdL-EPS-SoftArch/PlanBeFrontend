@@ -23,6 +23,8 @@ declare global {
       otherMeetupTitle?: string;
       recurrenceEnd?: string;
       previousOccurrenceId?: string;
+      /** A third user used by participation scenarios (holds a spot or waits for one). */
+      otherUsername?: string;
     }
   }
 }
