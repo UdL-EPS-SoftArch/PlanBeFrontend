@@ -26,6 +26,7 @@ Feature: Detalle de quedada
     Then I should see the leave action
     And I should not see the join action
     When I click the leave action
+    And I confirm leaving the meetup
     Then I should see the join action
 
   Scenario: Una quedada privada no se muestra a quien no tiene acceso

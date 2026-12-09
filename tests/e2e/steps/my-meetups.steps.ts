@@ -116,6 +116,7 @@ When('the visitor leaves from the meetup detail', async function () {
   await signInAs(this.page, this.visitorUsername!);
   await this.page.goto(`${WEB_BASE_URL}/meetups/${this.meetupId}`);
   await this.page.getByTestId('leave-meetup').click();
+  await this.page.getByRole('dialog').getByRole('button', { name: 'Abandonar quedada' }).click();
   await expect(this.page.getByTestId('join-meetup')).toBeVisible({ timeout: 15_000 });
 });
 
