@@ -23,6 +23,7 @@ declare global {
       otherMeetupTitle?: string;
       recurrenceEnd?: string;
       previousOccurrenceId?: string;
+      notificationUser?: string;
     }
   }
 }

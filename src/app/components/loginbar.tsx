@@ -14,6 +14,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/common/UserAvatar";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { userLabel } from "@/types/user";
 
 /** Session area of the navbar: account menu when signed in, Entrar / Crear cuenta otherwise. */
@@ -44,6 +45,7 @@ export default function Loginbar() {
             <Button asChild className="hidden lg:inline-flex">
                 <Link href="/meetups/new"><Plus aria-hidden="true" />Crear quedada</Link>
             </Button>
+            <NotificationBell />
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <button
