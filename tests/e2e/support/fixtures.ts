@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { expect } from '@playwright/test';
 import { request, type APIRequestContext, type APIResponse, type Page } from 'playwright';
 
@@ -11,7 +12,7 @@ export const WEB_BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 export const PASSWORD = process.env.E2E_PASSWORD ?? 'Azqw4321';
 
 export function unique(prefix: string): string {
-  return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  return `${prefix}_${Date.now().toString(36)}${randomBytes(4).toString('hex')}`;
 }
 
 export function basicHeader(username: string): string {
