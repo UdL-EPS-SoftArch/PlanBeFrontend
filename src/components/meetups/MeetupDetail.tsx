@@ -16,7 +16,7 @@ import {
     Users,
 } from "lucide-react";
 import { CommentSection, type CommentViewer } from "@/components/comments/CommentSection";
-import { ReviewForm } from "@/components/reviews/ReviewForm";
+import { MeetupReviews } from "@/components/reviews/MeetupReviews";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageContainer } from "@/components/common/PageContainer";
 import { Badge } from "@/components/ui/badge";
@@ -275,19 +275,12 @@ export function MeetupDetail({
                             <Star className="size-5 text-ink-soft" aria-hidden="true" />
                             <h2 className="font-display text-xl font-semibold">Valoraciones</h2>
                         </div>
-                        {permissions.canRate || data.myReview ? (
-                            <ReviewForm
-                                meetupId={meetupId}
-                                initialReview={data.myReview}
-                                canRate={permissions.canRate}
-                            />
-                        ) : (
-                            <p className="text-sm text-ink-soft" data-testid="review-not-allowed">
-                                {meetup.status !== "FINISHED"
-                                    ? "Podr?s valorar esta quedada cuando haya finalizado y hayas participado con plaza confirmada."
-                                    : "Solo pueden valorar las personas que participaron con plaza confirmada."}
-                            </p>
-                        )}
+                        <MeetupReviews
+                            meetupId={meetupId}
+                            initialReview={data.myReview}
+                            canRate={permissions.canRate}
+                            isFinished={meetup.status === "FINISHED"}
+                        />
                     </section>
                     <Placeholder
                         id="chat"

@@ -1,7 +1,9 @@
 ﻿import type { Resource } from "halfred";
-import { deleteHal, getEmbedded, getHal, mergeHal, patchHal, postHal, withQuery } from "./halClient";
+import { deleteHal, followLink, getEmbedded, getHal, mergeHal, patchHal, postHal, withQuery } from "./halClient";
 import type { AuthProvider } from "@/lib/authProvider";
-import type { AverageRating, Review, ReviewEntity } from "@/types/review";
+import type { AverageRating, Review, ReviewEntity, ReviewView } from "@/types/review";
+import type { MeetupEntity } from "@/types/meetup";
+import type { UserEntity } from "@/types/user";
 
 export type ReviewPayload = {
   rating: number;
@@ -14,6 +16,11 @@ export type ReviewPayload = {
 
 function toReview(resource: Resource): Review {
   return mergeHal<ReviewEntity>(resource);
+}
+
+function lastSegment(value: string | number | undefined): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  return String(value).replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").filter(Boolean).pop() || undefined;
 }
 
 function readAverageRating(resource: Resource): AverageRating {
@@ -56,6 +63,57 @@ export class ReviewService {
       this.authProvider,
     );
     return getEmbedded<ReviewEntity>(resource, "reviews").map(toReview);
+  }
+
+  /**
+   * Reviews for a meetup enriched with reviewer and meetup info for display.
+   * Follows HAL links (`reviewer`, `meetup`) when present.
+   */
+  async getReviewViewsByMeetup(meetupId: string | number): Promise<ReviewView[]> {
+    const reviews = await this.getReviewsByMeetup(meetupId);
+    return Promise.all(reviews.map((r) => this.toView(r as ReviewEntity & Resource, String(meetupId))));
+  }
+
+  private async toView(review: ReviewEntity & Resource, fallbackMeetupId?: string): Promise<ReviewView> {
+    let reviewerUsername: string | undefined;
+    let reviewerDisplayName: string | undefined;
+    let meetupId: string | undefined = fallbackMeetupId;
+    let meetupTitle: string | undefined;
+
+    const reviewerHref = review.link?.("reviewer")?.href;
+    if (reviewerHref) {
+      try {
+        const user = await followLink<UserEntity>(review, "reviewer", this.authProvider);
+        reviewerUsername = user.username ?? lastSegment(user.uri);
+        reviewerDisplayName = user.displayName;
+      } catch { /* reviewer link not readable */ }
+    } else {
+      reviewerUsername = lastSegment(review.reviewer);
+    }
+
+    const meetupHref = review.link?.("meetup")?.href;
+    if (meetupHref) {
+      try {
+        const meetup = await followLink<MeetupEntity>(review, "meetup", this.authProvider);
+        meetupId = String(meetup.id ?? lastSegment(meetup.uri) ?? meetupId ?? "");
+        meetupTitle = meetup.title;
+      } catch {
+        meetupId = lastSegment(review.meetup as string | number | undefined) ?? meetupId;
+      }
+    } else {
+      meetupId = lastSegment(review.meetup as string | number | undefined) ?? meetupId;
+    }
+
+    return {
+      id: Number(review.id ?? lastSegment(review.uri) ?? 0),
+      rating: Number(review.rating),
+      text: review.text,
+      created: review.created,
+      reviewerUsername,
+      reviewerDisplayName,
+      meetupId,
+      meetupTitle,
+    };
   }
 
   /**

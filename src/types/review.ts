@@ -30,6 +30,18 @@ export interface ReviewEntity extends Audited {
 
 export type Review = ReviewEntity & Resource;
 
+/** Plain view model for listing reviews (no HAL resources cross into UI). */
+export type ReviewView = {
+  id: number;
+  rating: number;
+  text?: string;
+  created?: string;
+  reviewerUsername?: string;
+  reviewerDisplayName?: string;
+  meetupId?: string;
+  meetupTitle?: string;
+};
+
 /**
  * Average rating projection returned by
  * `GET /reviews/search/findAverageRatingByOrganizer?organizerId=...`
