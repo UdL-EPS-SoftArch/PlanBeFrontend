@@ -26,3 +26,16 @@ export function groupId(group: Pick<GroupEntity, "id" | "uri"> | null | undefine
     }
     return undefined;
 }
+
+/** Strip HAL metadata so a Group resource can be passed to Client Components. */
+export function plainGroup(group: Group): GroupEntity {
+    return {
+        id: group.id,
+        uri: group.uri,
+        name: group.name,
+        description: group.description,
+        visibility: group.visibility,
+        avatarUrl: group.avatarUrl,
+        ownedBy: group.ownedBy,
+    };
+}

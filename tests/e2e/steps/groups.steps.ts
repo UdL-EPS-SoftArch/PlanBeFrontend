@@ -10,6 +10,41 @@ function unique(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
+async function createGroupViaApi(page: any, prefix: string): Promise<void> {
+  if (!page.groupOwner) {
+    page.groupOwner = await createAndSignInUser(page.page, prefix);
+  }
+
+  const groupName = `Grupo E2E ${unique('grupo')}`;
+  const api = await request.newContext({
+    baseURL: API_BASE_URL,
+    extraHTTPHeaders: {
+      Accept: 'application/hal+json',
+      Authorization: basicHeader(page.groupOwner),
+    },
+  });
+  try {
+    const response = await api.post('/groups', {
+      data: {
+        name: groupName,
+        description: 'Descripción del grupo de prueba',
+        visibility: 'PUBLIC',
+        ownedBy: `/users/${page.groupOwner}`,
+      },
+      headers: { 'Content-Type': 'application/json' },
+    });
+    expect(response.status()).toBe(201);
+    const body = await response.json();
+    // Spring Data REST HAL responses expose `uri` rather than a top-level `id`;
+    // fall back to the last segment of the HAL self URI.
+    page.groupId = body.id ?? body.uri?.split('/').pop() ?? body._links?.self?.href?.split('/').pop();
+    page.groupName = groupName;
+    page.groupUri = body._links?.self?.href ?? `/groups/${page.groupId}`;
+  } finally {
+    await api.dispose();
+  }
+}
+
 function basicHeader(username: string): string {
   return `Basic ${Buffer.from(`${username}:${PASSWORD}`).toString('base64')}`;
 }
@@ -52,39 +87,11 @@ Given('I am not signed in', async function () {
 });
 
 Given('I have created a group', async function () {
-  if (!this.groupOwner) {
-    this.groupOwner = await createAndSignInUser(this.page, 'owner');
-  }
-
-  const groupName = `Grupo E2E ${unique('grupo')}`;
-  const api = await request.newContext({
-    baseURL: API_BASE_URL,
-    extraHTTPHeaders: {
-      Accept: 'application/hal+json',
-      Authorization: basicHeader(this.groupOwner),
-    },
-  });
-  try {
-    const response = await api.post('/groups', {
-      data: {
-        name: groupName,
-        description: 'Descripción del grupo de prueba',
-        visibility: 'PUBLIC',
-      },
-      headers: { 'Content-Type': 'application/json' },
-    });
-    expect(response.status()).toBe(201);
-    const body = await response.json();
-    this.groupId = body.id;
-    this.groupName = groupName;
-    this.groupUri = body._links?.self?.href ?? `/groups/${this.groupId}`;
-  } finally {
-    await api.dispose();
-  }
+  await createGroupViaApi(this, 'owner');
 });
 
 Given('I have created a group with a unique name', async function () {
-  await this['I have created a group']();
+  await createGroupViaApi(this, 'owner');
   this.uniqueGroupName = this.groupName;
 });
 
@@ -100,7 +107,33 @@ When('I fill the group form with valid data', async function () {
   this.groupName = `Grupo E2E ${unique('creado')}`;
   await this.page.fill('#name', this.groupName);
   await this.page.fill('#description', 'Descripción del grupo creado en E2E');
-  await this.page.selectOption('#visibility', 'PUBLIC');
+  await this.page.click('[data-slot="select-trigger"]');
+  await this.page.click('[data-slot="select-item"]', { filter: { hasText: 'Pública' } });
+});
+
+When('I fill the group form with valid data and an avatar URL', async function () {
+  this.groupName = `Grupo E2E ${unique('avatar')}`;
+  await this.page.fill('#name', this.groupName);
+  await this.page.fill('#description', 'Grupo con avatar en E2E');
+  await this.page.fill('#avatarUrl', 'https://ejemplo.com/avatar.png');
+  await this.page.click('[data-slot="select-trigger"]');
+  await this.page.click('[data-slot="select-item"]', { filter: { hasText: 'Pública' } });
+});
+
+When('I submit the group form without a name', async function () {
+  await this.page.fill('#name', '');
+  await this.page.fill('#description', 'Grupo sin nombre en E2E');
+  await this.page.click('[data-slot="select-trigger"]');
+  await this.page.click('[data-slot="select-item"]', { filter: { hasText: 'Pública' } });
+  await this.page.getByTestId('submit-group').click();
+});
+
+Then('I should see the validation error {string}', async function (message: string) {
+  await expect(this.page.getByText(message)).toBeVisible({ timeout: 10_000 });
+});
+
+Then('I should see the created group avatar', async function () {
+  await expect(this.page.getByRole('img').first()).toBeVisible();
 });
 
 When('I submit the group form', async function () {
@@ -123,7 +156,7 @@ When('I search groups by my username', async function () {
 });
 
 When('I search groups by that name', async function () {
-  await this.page.goto(`${WEB_BASE_URL}/groups/search/findByName?name=${encodeURIComponent(this.uniqueGroupName)}`);
+  await this.page.goto(`${WEB_BASE_URL}/groups?search=${encodeURIComponent(this.uniqueGroupName)}`);
 });
 
 When('I open the groups list page', async function () {
@@ -174,7 +207,7 @@ Then('I should see the group edit form', async function () {
 });
 
 Then('I should see the updated group name and description', async function () {
-  await expect(this.page.getByRole('heading', { level: 1 })).toHaveText(this.groupName!);
+  await expect(this.page.getByRole('heading', { level: 1, name: this.groupName! })).toBeVisible();
   await expect(this.page.getByText('Descripción actualizada en E2E')).toBeVisible();
 });
 
@@ -196,7 +229,7 @@ Then('I should see the group visibility badge', async function () {
 });
 
 Then('I should see the group avatar or initials', async function () {
-  await expect(this.page.getByRole('img').first()).toBeVisible();
+  await expect(this.page.getByTestId('group-avatar')).toBeVisible();
 });
 
 Then('I should find the created group in the search results', async function () {

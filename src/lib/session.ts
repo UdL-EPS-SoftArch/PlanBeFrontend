@@ -1,6 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { UsersService } from "@/api/userApi";
 import { hasRole, Role, User } from "@/types/user";
 import { loginHref } from "@/lib/navigation";

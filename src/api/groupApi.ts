@@ -4,6 +4,11 @@ import type { AuthProvider } from "@/lib/authProvider";
 import type { HalPage } from "@/types/hal";
 import type { Group, GroupEntity } from "@/types/group";
 
+/** Strip URI template placeholders (`{?projection}`) from a HAL link href. */
+function stripTemplate(href: string): string {
+    return href.replace(/\{[^}]*}/g, "");
+}
+
 /**
  * HAL service for groups.
  *
@@ -44,7 +49,26 @@ export class GroupService {
     }
 
     async getGroupById(id: string | number): Promise<Group> {
-        return mergeHal<GroupEntity>(await getHal(`/groups/${id}`, this.authProvider));
+        const resource = await getHal(`/groups/${id}`, this.authProvider);
+        // `ownedBy` is exposed by Spring Data REST as a HAL link (`/groups/{id}/ownedBy`)
+        // that resolves to the owner user resource. Follow it to get the username.
+        // The HAL link href is an absolute URL (e.g. http://127.0.0.1:8080/groups/308/ownedBy);
+        // extract the path so it resolves against the configured API_BASE_URL
+        // (host.docker.internal when running inside Docker).
+        const ownedByHref = resource.link("ownedBy")?.href;
+        let ownedBy: string | undefined;
+        if (ownedByHref) {
+            try {
+                const ownedByPath = ownedByHref.startsWith("http")
+                    ? new URL(ownedByHref).pathname
+                    : ownedByHref;
+                const owner = await getHal(ownedByPath, this.authProvider);
+                ownedBy = owner.original().username as string | undefined;
+            } catch {
+                // The owner may not be visible to this user; leave ownedBy undefined.
+            }
+        }
+        return mergeHal<GroupEntity>({ ...resource.original(), ownedBy });
     }
 
     async createGroup(group: GroupEntity): Promise<Group> {
@@ -63,7 +87,7 @@ export class GroupService {
 
     /** `GET /groups/search/findByOwnedBy?user=...` */
     async findByOwnedBy(user: string): Promise<Group[]> {
-        const path = withQuery("/groups/search/findByOwnedBy", { user });
+        const path = withQuery("/groups/search/findByOwnedBy", { user: `/users/${user}` });
         return this.readGroups(await getHal(path, this.authProvider));
     }
 

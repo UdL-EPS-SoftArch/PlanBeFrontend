@@ -4,7 +4,7 @@ import { InterestService } from "@/api/interestApi";
 import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
 import { MeetupForm, type MeetupCatalogOption } from "@/components/meetups/MeetupForm";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { requireUser } from "@/lib/session";
 import { CATEGORY_IDS, categoryLabel } from "@/types/category";
 import { userIdOf } from "@/types/user";

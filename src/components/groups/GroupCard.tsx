@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { groupId, type Group } from "@/types/group";
+import { groupId, type GroupEntity } from "@/types/group";
 import { userInitials } from "@/types/user";
 
 type VisibilityLabelProps = { visibility: string | undefined };
@@ -35,37 +35,39 @@ function visibilityVariant(visibility: string | undefined): "default" | "outline
 }
 
 export interface GroupCardProps {
-    group: Group;
+    group: GroupEntity;
 }
 
 export function GroupCard({ group }: GroupCardProps) {
     return (
         <article className="card border p-5 hover:shadow-md transition-shadow cursor-pointer group">
             <div className="flex items-start justify-between gap-3 mb-3">
-                <Link
-                    href={`/groups/${groupId(group)}`}
-                    className="text-xl font-bold text-foreground hover:text-primary transition-colors"
-                >
-                    {group.name}
-                </Link>
+                <h3 className="text-xl font-bold text-foreground">
+                    <Link
+                        href={`/groups/${groupId(group)}`}
+                        className="text-xl font-bold text-foreground hover:text-primary transition-colors"
+                    >
+                        {group.name}
+                    </Link>
+                </h3>
                 <Badge variant={visibilityVariant(group.visibility)} data-testid="group-visibility">
                     {visibilityLabel(group.visibility)}
                 </Badge>
             </div>
 
             <div className="flex items-center gap-3 mb-4">
-                {group.avatarUrl ? (
-                    <Avatar className="size-10">
-                        <img src={group.avatarUrl} alt={`${group.name} avatar`} />
-                    </Avatar>
-                ) : (
-                    <AvatarFallback className="size-10">
-                        {userInitials({
-                            username: group.name,
-                            displayName: group.name,
-                        })}
-                    </AvatarFallback>
-                )}
+                <Avatar className="size-10">
+    {group.avatarUrl ? (
+        <img src={group.avatarUrl} alt={`${group.name} avatar`} />
+    ) : (
+        <AvatarFallback className="size-10">
+            {userInitials({
+                username: group.name,
+                displayName: group.name,
+            })}
+        </AvatarFallback>
+    )}
+</Avatar>
                 {group.description && (
                     <p className="text-sm text-ink-soft line-clamp-2 flex-1">{group.description}</p>
                 )}

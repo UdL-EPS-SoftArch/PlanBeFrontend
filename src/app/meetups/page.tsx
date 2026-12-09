@@ -20,7 +20,7 @@ import {
 import { MeetupCard } from "@/components/meetups/MeetupCard";
 import { MeetupFilters } from "@/components/meetups/MeetupFilters";
 import { getErrorMessage } from "@/lib/errors";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { catalogId, meetupId, type Meetup } from "@/types/meetup";
 import { sameInterestRef } from "@/types/interest";
 

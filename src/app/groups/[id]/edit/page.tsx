@@ -64,6 +64,7 @@ export default function EditGroupPage({
                     name: group.name,
                     description: group.description ?? "",
                     visibility: group.visibility ?? "PUBLIC",
+                    avatarUrl: group.avatarUrl ?? "",
                 }}
                 submitLabel="Guardar cambios"
                 onUpdated={() => {

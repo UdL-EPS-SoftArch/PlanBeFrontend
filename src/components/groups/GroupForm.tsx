@@ -3,6 +3,8 @@
 import { useForm } from "react-hook-form";
 import { useState } from "react";
 import { GroupService } from "@/api/groupApi";
+import { MembershipService } from "@/api/membershipApi";
+import { UsersService } from "@/api/userApi";
 import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -12,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { clientAuthProvider } from "@/lib/authProvider";
 import { getErrorMessage } from "@/lib/errors";
 import type { GroupEntity } from "@/types/group";
+import { groupId as getGroupId } from "@/types/group";
 import type { Visibility } from "@/types/meetup";
 
 type Mode = "create" | "edit";
@@ -20,12 +23,13 @@ type GroupFormValues = {
     name: string;
     description: string;
     visibility: Visibility;
+    avatarUrl: string;
 };
 
 interface GroupFormProps {
     mode: Mode;
     groupId?: string | number;
-    initial?: { name: string; description: string; visibility: Visibility };
+    initial?: { name: string; description: string; visibility: Visibility; avatarUrl?: string };
     submitLabel?: string;
     onCreated?: (groupId: string | number) => void;
     onUpdated?: () => void;
@@ -34,7 +38,7 @@ interface GroupFormProps {
 export function GroupForm({
     mode,
     groupId,
-    initial = { name: "", description: "", visibility: "PUBLIC" },
+    initial = { name: "", description: "", visibility: "PUBLIC", avatarUrl: "" },
     submitLabel,
     onCreated,
     onUpdated,
@@ -44,27 +48,55 @@ export function GroupForm({
             name: initial.name,
             description: initial.description,
             visibility: initial.visibility,
+            avatarUrl: initial.avatarUrl ?? "",
         },
     });
 
     const isEdit = mode === "edit";
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const { formState: { errors } } = form;
 
     async function onSubmit(values: GroupFormValues) {
         setError(null);
         setBusy(true);
-        const service = new GroupService(clientAuthProvider());
+        const groupService = new GroupService(clientAuthProvider());
         try {
             if (isEdit) {
                 if (groupId == null) throw new Error("No hay id del grupo para editar");
-                await service.updateGroup(groupId, values);
+                await groupService.updateGroup(groupId, values);
                 setBusy(false);
                 onUpdated?.();
             } else {
-                const created = await service.createGroup(values);
+                // Resolve the current user to set ownedBy on the new group.
+                const usersService = new UsersService(clientAuthProvider());
+                const currentUser = await usersService.getCurrentUser();
+                const ownedBy = currentUser ? `/users/${currentUser.username}` : undefined;
+
+                const created = await groupService.createGroup({
+                    ...values,
+                    ownedBy,
+                });
                 setBusy(false);
-                if (created.id != null) onCreated?.(created.id);
+
+                const createdId = getGroupId(created);
+                if (createdId != null) {
+                    // Ensure the creator is an OWNER with ACTIVE membership,
+                    // in case the backend does not create it automatically.
+                    // Do not let a membership failure block the redirect to the detail page.
+                    try {
+                        const membershipService = new MembershipService(clientAuthProvider());
+                        await membershipService.createMembership({
+                            group: createdId,
+                            member: currentUser?.username,
+                            status: "ACTIVE",
+                            role: "OWNER",
+                        });
+                    } catch {
+                        // Membership is best-effort; the group was already created.
+                    }
+                    onCreated?.(createdId);
+                }
             }
         } catch (err) {
             setBusy(false);
@@ -74,14 +106,6 @@ export function GroupForm({
 
     return (
         <PageContainer width="default">
-            <PageHeader
-                title={isEdit ? "Editar grupo" : "Crear grupo"}
-                description={
-                    isEdit
-                        ? "Modifica los datos del grupo."
-                        : "Rellena los datos para crear un nuevo grupo."
-                }
-            />
             {error && (
                 <div className="mb-6 rounded-lg border border-destructive bg-destructive-soft p-4 text-destructive-soft-foreground">
                     {error}
@@ -96,6 +120,11 @@ export function GroupForm({
                             {...form.register("name", { required: "El nombre es obligatorio" })}
                             placeholder="Ej. Grupo de senderismo"
                         />
+                        {errors.name && (
+                            <p className="text-sm text-destructive" id="name-error" role="alert">
+                                {errors.name.message}
+                            </p>
+                        )}
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="description">Descripción</Label>
@@ -106,9 +135,18 @@ export function GroupForm({
                         />
                     </div>
                     <div className="space-y-2">
+                        <Label htmlFor="avatarUrl">URL del avatar</Label>
+                        <Input
+                            id="avatarUrl"
+                            {...form.register("avatarUrl")}
+                            type="url"
+                            placeholder="https://ejemplo.com/avatar.png"
+                        />
+                    </div>
+                    <div className="space-y-2">
                         <Label htmlFor="visibility">Visibilidad</Label>
                         <Select {...form.register("visibility")} defaultValue="PUBLIC">
-                            <SelectTrigger>
+                            <SelectTrigger id="visibility">
                                 <SelectValue placeholder="Selecciona una visibilidad" />
                             </SelectTrigger>
                             <SelectContent>

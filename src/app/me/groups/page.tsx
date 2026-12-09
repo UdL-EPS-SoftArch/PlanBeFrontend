@@ -5,7 +5,7 @@ import { ErrorState } from "@/components/common/ErrorState";
 import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { requireUser } from "@/lib/session";
 import { getErrorMessage } from "@/lib/errors";
 import type { Group } from "@/types/group";

@@ -6,7 +6,7 @@ import { ErrorState } from "@/components/common/ErrorState";
 import { PageContainer } from "@/components/common/PageContainer";
 import { Button } from "@/components/ui/button";
 import { MeetupDetail } from "@/components/meetups/MeetupDetail";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { getErrorMessage, HalError } from "@/lib/errors";
 import { viewerProfile } from "@/lib/meetupRestrictions";
 import { requireUser } from "@/lib/session";

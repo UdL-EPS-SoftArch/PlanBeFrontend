@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { UsersService } from "@/api/userApi";
 import { GroupService } from "@/api/groupApi";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
@@ -14,12 +15,14 @@ import {
     PaginationLink,
 } from "@/components/ui/pagination";
 import { GroupCard } from "@/components/groups/GroupCard";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { getErrorMessage } from "@/lib/errors";
 import type { Group } from "@/types/group";
-import { groupId } from "@/types/group";
+import { groupId, plainGroup, type GroupEntity } from "@/types/group";
 
 const PAGE_SIZE = 9;
+
+type RawSearchParams = Record<string, string | string[] | undefined>;
 
 type GroupResults = {
     items: Group[];
@@ -30,9 +33,13 @@ type GroupResults = {
     hasNext: boolean;
 };
 
-function normalize(params: URLSearchParams) {
-    const search = params.get("search") ?? "";
-    const page = Math.max(0, Number.parseInt(params.get("page") ?? "0", 10) || 0);
+function first(value: string | string[] | undefined): string {
+    return Array.isArray(value) ? value[0] ?? "" : value ?? "";
+}
+
+function normalize(params: RawSearchParams) {
+    const search = first(params.search);
+    const page = Math.max(0, Number.parseInt(first(params.page), 10) || 0);
     return { search, page };
 }
 
@@ -111,7 +118,7 @@ async function GroupsResults({ search, page }: { search: string; page: number })
                 <ul className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-5">
                     {results.items.map((group, i) => (
                         <li key={groupId(group) ?? i}>
-                            <GroupCard group={group} />
+                            <GroupCard group={plainGroup(group)} />
                         </li>
                     ))}
                 </ul>
@@ -161,9 +168,11 @@ export const metadata = { title: "Grupos" };
 export default async function GroupsPage({
     searchParams,
 }: {
-    searchParams: Promise<URLSearchParams>;
+    searchParams: Promise<RawSearchParams>;
 }) {
     const { search, page } = normalize(await searchParams);
+    const auth = serverAuthProvider;
+    const user = await new UsersService(auth).getCurrentUser().catch(() => null);
 
     return (
         <PageContainer>
@@ -183,9 +192,11 @@ export default async function GroupsPage({
                                 Buscar
                             </Button>
                         </form>
-                        <Button asChild>
-                            <Link href="/groups/new">Crear grupo</Link>
-                        </Button>
+                        {user && (
+                            <Button asChild>
+                                <Link href="/groups/new">Crear grupo</Link>
+                            </Button>
+                        )}
                     </div>
                 }
             />

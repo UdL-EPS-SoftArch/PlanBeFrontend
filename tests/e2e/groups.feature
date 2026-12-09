@@ -63,3 +63,20 @@ Feature: Grupos
     When I open the groups list page
     And I search for the created group name
     Then I should find the created group in the search results
+
+  Scenario: Crear un grupo con avatar muestra el avatar en el detalle
+    Given I am signed in as a group owner
+    When I open the page "/groups/new"
+    Then I should see the group creation form
+    When I fill the group form with valid data and an avatar URL
+    And I submit the group form
+    Then I should be on the created group detail page
+    And I should see the created group avatar
+
+  Scenario: Crear un grupo sin nombre muestra error de validación
+    Given I am signed in as a group owner
+    When I open the page "/groups/new"
+    Then I should see the group creation form
+    When I submit the group form without a name
+    Then I should see the validation error "El nombre es obligatorio"
+

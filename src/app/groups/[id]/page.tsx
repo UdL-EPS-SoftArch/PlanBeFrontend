@@ -8,7 +8,7 @@ import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { requireUser } from "@/lib/session";
 import { getErrorMessage } from "@/lib/errors";
 import type { Group } from "@/types/group";
@@ -18,6 +18,7 @@ import { isActiveMembership } from "@/types/membership";
 import { userLabel } from "@/types/user";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { GroupActions } from "@/components/groups/GroupActions";
 
 export const metadata: Metadata = { title: "Detalle del grupo" };
 
@@ -59,8 +60,9 @@ export default async function GroupDetailPage({
     const activeMembers = memberships.filter((m) => isActiveMembership(m.status));
     const pendingRequests = memberships.filter((m) => m.status === "PENDING");
 
+    const ownedByUsername = (group.ownedBy ?? "").replace(/^\/users\//, "");
     const viewerIsOwnerOrAdmin =
-        group.ownedBy === user.username ||
+        ownedByUsername === user.username ||
         activeMembers.some(
             (m) => (m.role === "OWNER" || m.role === "ADMIN") && m.member === user.username,
         );
@@ -111,18 +113,17 @@ export default async function GroupDetailPage({
             {error && <ErrorState title="Error" message={error} />}
 
             <section className="mb-8 flex items-center gap-4">
-                {group.avatarUrl ? (
-                    <Avatar className="size-16">
+                <Avatar className="size-16" data-testid="group-avatar">
+                    {group.avatarUrl ? (
                         <img src={group.avatarUrl} alt={`${group.name} avatar`} />
-                    </Avatar>
-                ) : (
-                    <AvatarFallback className="size-16">
-                        {group.name.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase()}
-                    </AvatarFallback>
-                )}
+                    ) : (
+                        <AvatarFallback className="size-16">
+                            {group.name.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                    )}
+                </Avatar>
                 <div>
                     <h2 className="text-xl font-semibold">{group.name}</h2>
-                    <p className="text-sm text-ink-soft">{group.description ?? "Sin descripción."}</p>
                 </div>
             </section>
 
@@ -204,14 +205,7 @@ export default async function GroupDetailPage({
 
             <div className="mt-10 flex flex-wrap gap-3">
                 {viewerIsOwnerOrAdmin && (
-                    <Link href={`/groups/${id}/edit`}>
-                        <Button data-testid="edit-group">Editar grupo</Button>
-                    </Link>
-                )}
-                {viewerIsOwnerOrAdmin && (
-                    <Button data-testid="delete-group" variant="destructive">
-                        Eliminar grupo
-                    </Button>
+                    <GroupActions groupId={id} />
                 )}
             </div>
         </PageContainer>

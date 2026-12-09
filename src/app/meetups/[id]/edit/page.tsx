@@ -9,7 +9,7 @@ import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { MeetupForm, type MeetupCatalogOption, type MeetupFormValues } from "@/components/meetups/MeetupForm";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { getErrorMessage, HalError } from "@/lib/errors";
 import { requireUser } from "@/lib/session";
 import { toDateTimeLocal } from "@/lib/validation";
