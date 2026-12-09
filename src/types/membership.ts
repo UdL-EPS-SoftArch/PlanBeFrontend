@@ -13,6 +13,8 @@ export interface MembershipEntity extends Audited {
     member?: string;
     status?: MembershipStatus;
     role?: GroupRole;
+    /** Instant when the membership was created (joined). */
+    joinedAt?: string;
 }
 
 export type Membership = MembershipEntity & Resource;

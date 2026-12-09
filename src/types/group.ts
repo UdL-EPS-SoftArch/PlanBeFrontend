@@ -15,3 +15,14 @@ export interface GroupEntity extends Audited {
 }
 
 export type Group = GroupEntity & Resource;
+
+/** Extract the backend id from a group's `id` field or its HAL self URI. */
+export function groupId(group: Pick<GroupEntity, "id" | "uri"> | null | undefined): string | number | undefined {
+    if (!group) return undefined;
+    if (group.id != null) return group.id;
+    if (group.uri) {
+        const parts = group.uri.split("/").filter(Boolean);
+        return parts[parts.length - 1] || undefined;
+    }
+    return undefined;
+}

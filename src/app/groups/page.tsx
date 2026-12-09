@@ -1,0 +1,69 @@
+import Link from "next/link";
+import { GroupService } from "@/api/groupApi";
+import { EmptyState } from "@/components/common/EmptyState";
+import { ErrorState } from "@/components/common/ErrorState";
+import { PageContainer } from "@/components/common/PageContainer";
+import { PageHeader } from "@/components/common/PageHeader";
+import { Button } from "@/components/ui/button";
+import { serverAuthProvider } from "@/lib/authProvider";
+import { requireUser } from "@/lib/session";
+import { getErrorMessage } from "@/lib/errors";
+import type { Group } from "@/types/group";
+import { groupId } from "@/types/group";
+
+export const metadata = { title: "Grupos" };
+
+export default async function GroupsPage() {
+    const user = await requireUser("/groups");
+    const auth = serverAuthProvider;
+
+    let groups: Group[] = [];
+    let error: string | null = null;
+
+    try {
+        groups = await new GroupService(auth).getAllGroups();
+    } catch (err) {
+        error = getErrorMessage(err);
+        groups = [];
+    }
+
+    return (
+        <PageContainer>
+            <PageHeader
+                title="Grupos"
+                description="Descubre y únete a grupos de la comunidad."
+                actions={
+                    <Button asChild>
+                        <Link href="/groups/new">Crear grupo</Link>
+                    </Button>
+                }
+            />
+
+            {error ? (
+                <ErrorState title="No se han podido cargar los grupos" message={error} />
+            ) : groups.length === 0 ? (
+                <EmptyState
+                    title="Todavía no hay grupos"
+                    description="Sé el primero en crear un grupo y organiza tus propias quedadas."
+                    action={<Button asChild><Link href="/groups/new">Crear grupo</Link></Button>}
+                />
+            ) : (
+                <ul className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-5">
+                    {groups.map((group) => (
+                        <li key={groupId(group) ?? group.name}>
+                            <article className="card border p-5 hover:shadow-md transition-shadow cursor-pointer group">
+                                <h3 className="text-xl font-bold">{group.name}</h3>
+                                {group.description && (
+                                    <p className="text-sm text-ink-soft mt-2 line-clamp-2">{group.description}</p>
+                                )}
+                                <Link href={`/groups/${groupId(group)}`} className="mt-4 inline-block text-primary hover:underline">
+                                    Ver grupo →
+                                </Link>
+                            </article>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </PageContainer>
+    );
+}

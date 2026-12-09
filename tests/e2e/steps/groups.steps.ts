@@ -1,0 +1,174 @@
+import { Given, When, Then } from '@cucumber/cucumber';
+import { expect } from '@playwright/test';
+import { request, type Page } from 'playwright';
+
+const API_BASE_URL = process.env.E2E_API_BASE_URL ?? 'http://127.0.0.1:8080';
+const WEB_BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
+const PASSWORD = process.env.E2E_PASSWORD ?? 'Azqw4321';
+
+function unique(prefix: string): string {
+  return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function basicHeader(username: string): string {
+  return `Basic ${Buffer.from(`${username}:${PASSWORD}`).toString('base64')}`;
+}
+
+async function signInAs(page: Page, username: string): Promise<void> {
+  await page.context().addCookies([{
+    name: 'MYAPP_AUTH',
+    value: encodeURIComponent(basicHeader(username)),
+    url: WEB_BASE_URL,
+    sameSite: 'Strict',
+  }]);
+}
+
+/** Creates a user via API and signs them in. */
+async function createAndSignInUser(page: Page, prefix: string): Promise<string> {
+  const username = unique(prefix);
+  const api = await request.newContext({
+    baseURL: API_BASE_URL,
+    extraHTTPHeaders: { Accept: 'application/hal+json' },
+  });
+  try {
+    const response = await api.post('/users', {
+      data: { username, email: `${username}@sample.app`, password: PASSWORD, displayName: username },
+      headers: { 'Content-Type': 'application/json' },
+    });
+    expect(response.status()).toBe(201);
+  } finally {
+    await api.dispose();
+  }
+  await signInAs(page, username);
+  return username;
+}
+
+Given('I am signed in as a group owner', async function () {
+  this.groupOwner = await createAndSignInUser(this.page, 'owner');
+});
+
+Given('I have created a group', async function () {
+  // First ensure we have a signed-in user
+  if (!this.groupOwner) {
+    this.groupOwner = await createAndSignInUser(this.page, 'owner');
+  }
+
+  const groupName = `Grupo E2E ${unique('grupo')}`;
+  const api = await request.newContext({
+    baseURL: API_BASE_URL,
+    extraHTTPHeaders: {
+      Accept: 'application/hal+json',
+      Authorization: basicHeader(this.groupOwner),
+    },
+  });
+  try {
+    const response = await api.post('/groups', {
+      data: {
+        name: groupName,
+        description: 'Descripción del grupo de prueba',
+        visibility: 'PUBLIC',
+      },
+      headers: { 'Content-Type': 'application/json' },
+    });
+    expect(response.status()).toBe(201);
+    const body = await response.json();
+    this.groupId = body.id;
+    this.groupName = groupName;
+    this.groupUri = body._links?.self?.href ?? `/groups/${this.groupId}`;
+  } finally {
+    await api.dispose();
+  }
+});
+
+Given('I have created a group with a unique name', async function () {
+  await this['I have created a group']();
+  this.uniqueGroupName = this.groupName;
+});
+
+
+When('I open the group detail page', async function () {
+  await this.page.goto(`${WEB_BASE_URL}/groups/${this.groupId}`);
+});
+
+When('I click the edit group button', async function () {
+  await this.page.getByTestId('edit-group').click();
+});
+
+When('I fill the group form with valid data', async function () {
+  this.groupName = `Grupo E2E ${unique('creado')}`;
+  await this.page.fill('#name', this.groupName);
+  await this.page.fill('#description', 'Descripción del grupo creado en E2E');
+  await this.page.selectOption('#visibility', 'PUBLIC');
+});
+
+When('I submit the group form', async function () {
+  await this.page.getByTestId('submit-group').click();
+});
+
+When('I update the group name and description', async function () {
+  this.groupName = `Grupo E2E Actualizado ${unique('actualizado')}`;
+  await this.page.fill('#name', this.groupName);
+  await this.page.fill('#description', 'Descripción actualizada en E2E');
+});
+
+When('I delete the group', async function () {
+  await this.page.getByTestId('delete-group').click();
+  // Confirm deletion if there's a confirmation dialog
+  await this.page.getByRole('button', { name: /confirmar|sí|delete|eliminar/i }).click();
+});
+
+When('I search groups by my username', async function () {
+  await this.page.goto(`${WEB_BASE_URL}/me/groups`);
+});
+
+When('I search groups by that name', async function () {
+  await this.page.goto(`${WEB_BASE_URL}/groups/search/findByName?name=${encodeURIComponent(this.uniqueGroupName)}`);
+});
+
+Then('I should see the group creation form', async function () {
+  await expect(this.page.getByRole('heading', { level: 1, name: 'Crear grupo' })).toBeVisible();
+  await expect(this.page.getByTestId('group-form')).toBeVisible();
+  for (const id of ['name', 'description', 'visibility']) {
+    await expect(this.page.locator(`#${id}`)).toBeVisible();
+  }
+});
+
+Then('I should be on the created group detail page', async function () {
+  await this.page.waitForURL(/\/groups\/\d+$/);
+  this.groupId = this.page.url().split('/').filter(Boolean).pop();
+});
+
+Then('I should see the created group name', async function () {
+  await expect(this.page.getByRole('heading', { level: 1 })).toHaveText(this.groupName!);
+});
+
+Then('I should see my groups list', async function () {
+  await expect(this.page.getByRole('heading', { level: 1, name: 'Mis grupos' })).toBeVisible();
+});
+
+Then('I should see the created group in my groups', async function () {
+  await expect(this.page.getByRole('heading', { level: 3, name: this.groupName! })).toBeVisible({ timeout: 15_000 });
+});
+
+Then('I should see the group edit form', async function () {
+  await expect(this.page.getByRole('heading', { level: 1, name: 'Editar grupo' })).toBeVisible();
+  await expect(this.page.getByTestId('group-form')).toBeVisible();
+});
+
+Then('I should see the updated group name and description', async function () {
+  await expect(this.page.getByRole('heading', { level: 1 })).toHaveText(this.groupName!);
+  await expect(this.page.getByText('Descripción actualizada en E2E')).toBeVisible();
+});
+
+Then('I should be redirected to my groups page', async function () {
+  await this.page.waitForURL(/\/me\/groups$/);
+  await expect(this.page.getByRole('heading', { level: 1, name: 'Mis grupos' })).toBeVisible();
+});
+
+Then('I should not see the deleted group', async function () {
+  await expect(this.page.getByRole('heading', { level: 3, name: this.groupName! })).not.toBeVisible();
+});
+
+Then('I should find the created group', async function () {
+  await expect(this.page.getByRole('heading', { level: 3, name: this.groupName! })).toBeVisible({ timeout: 15_000 });
+});
