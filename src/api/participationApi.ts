@@ -2,16 +2,20 @@ import type { Resource } from "halfred";
 import { getEmbedded, getHal, patchHal, postHal, followLink } from "./halClient";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { MeetupEntity } from "@/types/meetup";
-import { relationId, type MyParticipationItem, type ParticipationEntity } from "@/types/participation";
+import { relationId, type MyParticipationItem, type ParticipationEntity, type ParticipationStatus } from "@/types/participation";
 
 /** HAL service for participations (RF-5 and the “Participo” tab of `/me/meetups`). */
 export class ParticipationService {
     constructor(private authProvider: AuthProvider) {
     }
 
-    /** Joins the waiting list; the backend decides CONFIRMED vs WAITING. */
-    async join(meetupId: string | number): Promise<void> {
-        await postHal("/participations", { meetup: `/meetups/${meetupId}` }, this.authProvider);
+    /**
+     * Joins a meetup. The backend decides CONFIRMED (there was a free spot) or WAITING (the meetup
+     * is full) and returns it in the created resource, so the UI never promises a spot it did not get.
+     */
+    async join(meetupId: string | number): Promise<ParticipationStatus | undefined> {
+        const created = await postHal("/participations", { meetup: `/meetups/${meetupId}` }, this.authProvider);
+        return (created?.original() as ParticipationEntity | undefined)?.status;
     }
 
     /** Leaves by cancelling the latest participation (CANCELLED rows are kept as history). */
