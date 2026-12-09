@@ -5,6 +5,9 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { UsersService } from "@/api/userApi";
 import { InterestService } from "@/api/interestApi";
+import { ReviewService } from "@/api/reviewApi";
+import { RatingSummary } from "@/components/reviews/RatingSummary";
+import type { AverageRating } from "@/types/review";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { User, UserFormData, hasRole } from "@/types/user";
 import { Interest } from "@/types/interest";
@@ -39,6 +42,7 @@ function UserDetail() {
     const [ageError, setAgeError] = useState<string | null>(null);
     const [availableInterests, setAvailableInterests] = useState<Interest[]>([]);
     const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
+    const [averageRating, setAverageRating] = useState<AverageRating | null>(null);
 
     const { register, handleSubmit, reset, formState: { errors }, watch } = useForm<UserFormData>({
         defaultValues: {
@@ -88,6 +92,7 @@ function UserDetail() {
     const authProvider = clientAuthProvider();
     const usersService = new UsersService(authProvider);
     const interestService = new InterestService(authProvider);
+    const reviewService = new ReviewService(authProvider);
 
     useEffect(() => {
         let active = true;
@@ -139,7 +144,18 @@ function UserDetail() {
             }
         };
 
+
+        const loadRating = async () => {
+            try {
+                const avg = await reviewService.getAverageByOrganizer(userId);
+                if (active) setAverageRating(avg);
+            } catch (err) {
+                console.error('Error loading organizer rating:', err);
+                if (active) setAverageRating({ averageRating: null, reviewCount: 0 });
+            }
+        };
         loadUser();
+        loadRating();
         loadInterests();
         checkCurrentUser();
 
@@ -330,6 +346,12 @@ function UserDetail() {
                         )}
 
                         {/* Interests as Badges */}
+
+                        {/* Organizer rating */}
+                        <div className="border-t pt-6">
+                            <h2 className="text-lg font-semibold mb-3">Valoraciones como organizador</h2>
+                            <RatingSummary average={averageRating} />
+                        </div>
                         {user.interests && user.interests.length > 0 && (
                             <div>
                                 <p className="text-gray-700 dark:text-gray-300 font-semibold mb-2">Intereses:</p>
