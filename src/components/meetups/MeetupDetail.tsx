@@ -16,6 +16,7 @@ import {
     Users,
 } from "lucide-react";
 import { CommentSection, type CommentViewer } from "@/components/comments/CommentSection";
+import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageContainer } from "@/components/common/PageContainer";
 import { Badge } from "@/components/ui/badge";
@@ -269,14 +270,25 @@ export function MeetupDetail({
                         canComment={permissions.canComment}
                         viewer={commentViewer}
                     />
-                    <Placeholder
-                        id="valoraciones"
-                        title="Valoraciones"
-                        description={permissions.canRate
-                            ? "Podrás valorar la quedada cuando la sección de valoraciones esté disponible."
-                            : "Las valoraciones se abrirán para quienes hayan participado con plaza confirmada."}
-                        icon={<Star />}
-                    />
+                    <section id="valoraciones" aria-label="Valoraciones" className="scroll-mt-8 rounded-xl border bg-card p-5">
+                        <div className="mb-4 flex items-center gap-2">
+                            <Star className="size-5 text-ink-soft" aria-hidden="true" />
+                            <h2 className="font-display text-xl font-semibold">Valoraciones</h2>
+                        </div>
+                        {permissions.canRate || data.myReview ? (
+                            <ReviewForm
+                                meetupId={meetupId}
+                                initialReview={data.myReview}
+                                canRate={permissions.canRate}
+                            />
+                        ) : (
+                            <p className="text-sm text-ink-soft" data-testid="review-not-allowed">
+                                {meetup.status !== "FINISHED"
+                                    ? "Podr?s valorar esta quedada cuando haya finalizado y hayas participado con plaza confirmada."
+                                    : "Solo pueden valorar las personas que participaron con plaza confirmada."}
+                            </p>
+                        )}
+                    </section>
                     <Placeholder
                         id="chat"
                         title="Chat"
