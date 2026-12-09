@@ -1,6 +1,6 @@
 import { Given, When, Then } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
-import type { Page } from 'playwright';
+import { request, type Page } from 'playwright';
 
 // Meetup, user and invitation fixtures ("a public meetup created by a test user", "a second test user",
 // "an invitation for the visitor to the meetup") live in meetup-detail.steps.ts; "I open the main page"
@@ -106,4 +106,85 @@ Then('I should see the invitation to the meetup in the bell', async function () 
 Then('I should be on the meetup detail page', async function () {
   await this.page.waitForURL(`**/meetups/${this.meetupId}`);
   await expect(this.page.getByRole('heading', { level: 1 })).toHaveText(this.meetupTitle!);
+});
+
+// ---- Inbox (/me/notifications) ----
+
+function inboxItem(page: Page, meetupTitle: string) {
+  return page.getByTestId('notification-item').filter({ hasText: meetupTitle });
+}
+
+Given('an invitation for the visitor to another meetup of the owner', async function () {
+  const owner = await request.newContext({
+    baseURL: API_BASE_URL,
+    extraHTTPHeaders: { Authorization: basicHeader(this.meetupOwner!), Accept: 'application/hal+json', 'Content-Type': 'application/json' },
+  });
+  try {
+    this.otherMeetupTitle = `Quedada E2E ${unique('otra')}`;
+    const meetup = await owner.post('/meetups', {
+      data: {
+        title: this.otherMeetupTitle,
+        description: 'Otra quedada para las pruebas de notificaciones.',
+        capacity: 3,
+        category: 'SPORTS',
+        visibility: 'PUBLIC',
+        status: 'OPEN',
+        startDate: '2027-02-15T10:00:00Z',
+        endDate: '2027-02-15T12:00:00Z',
+        location: { name: 'Sala B', address: 'Carrer Major 2', city: 'Lleida', latitude: 41.6, longitude: 0.62 },
+      },
+    });
+    expect(meetup.status()).toBe(201);
+    this.otherMeetupId = meetup.headers()['location']?.split('/').filter(Boolean).pop();
+    expect(this.otherMeetupId).toBeTruthy();
+    const invitation = await owner.post('/invitations', {
+      data: { invitee: `/users/${this.visitorUsername}`, meetup: `/meetups/${this.otherMeetupId}` },
+    });
+    expect(invitation.status()).toBe(201);
+  } finally {
+    await owner.dispose();
+  }
+});
+
+When(/^I open my notifications as (the owner|the visitor|that user)$/, async function (who: string) {
+  await signInAs(this.page, usernameOf(this as unknown as UsersWorld, who.replace(/^the /, '')));
+  await this.page.goto(`${WEB_BASE_URL}/me/notifications`);
+  await expect(this.page.getByRole('heading', { level: 1 })).toHaveText('Notificaciones', { timeout: 15000 });
+});
+
+When('I mark the invitation to the meetup as read', async function () {
+  await inboxItem(this.page, this.meetupTitle!).getByTestId('mark-read').click();
+});
+
+When('I mark all notifications as read', async function () {
+  await this.page.getByTestId('mark-all-read').click();
+});
+
+When('I open the invitation to the meetup', async function () {
+  await inboxItem(this.page, this.meetupTitle!).getByTestId('notification-link').click();
+});
+
+Then('I should see that I have no notifications', async function () {
+  await expect(this.page.getByText('No tienes notificaciones', { exact: true })).toBeVisible();
+  await expect(this.page.getByTestId('notification-item')).toHaveCount(0);
+});
+
+Then(/^I should see the invitation to the meetup as (unread|read)$/, async function (state: string) {
+  const item = inboxItem(this.page, this.meetupTitle!);
+  await expect(item).toBeVisible({ timeout: 15000 });
+  await expect(item).toContainText('Invitación');
+  await expect(item).toHaveAttribute('data-read', state === 'read' ? 'true' : 'false');
+  await expect(item.getByTestId('notification-status')).toHaveText(state === 'read' ? 'Leída' : 'Nueva');
+  await expect(item.getByTestId('mark-read')).toHaveCount(state === 'read' ? 0 : 1);
+});
+
+Then(/^I should see (\d+) unread notifications$/, async function (count: number) {
+  await expect(this.page.getByTestId('unread-summary')).toHaveText(`${count} sin leer`);
+  await expect(this.page.locator('[data-testid="notification-item"][data-read="false"]')).toHaveCount(count);
+});
+
+Then('I should see that all notifications are read', async function () {
+  await expect(this.page.getByTestId('unread-summary')).toHaveText('Lo tienes todo al día', { timeout: 15000 });
+  await expect(this.page.locator('[data-testid="notification-item"][data-read="false"]')).toHaveCount(0);
+  await expect(this.page.getByTestId('mark-all-read')).toBeDisabled();
 });
