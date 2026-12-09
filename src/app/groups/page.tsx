@@ -1,31 +1,169 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { GroupService } from "@/api/groupApi";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
+import { CardGridSkeleton } from "@/components/common/LoadingState";
 import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
+import {
+    Pagination,
+    PaginationContent,
+    PaginationItem,
+    PaginationLink,
+} from "@/components/ui/pagination";
+import { GroupCard } from "@/components/groups/GroupCard";
 import { serverAuthProvider } from "@/lib/authProvider";
-import { requireUser } from "@/lib/session";
 import { getErrorMessage } from "@/lib/errors";
 import type { Group } from "@/types/group";
 import { groupId } from "@/types/group";
 
+const PAGE_SIZE = 9;
+
+type GroupResults = {
+    items: Group[];
+    page: number;
+    totalPages: number;
+    totalElements: number;
+    hasPrev: boolean;
+    hasNext: boolean;
+};
+
+function normalize(params: URLSearchParams) {
+    const search = params.get("search") ?? "";
+    const page = Math.max(0, Number.parseInt(params.get("page") ?? "0", 10) || 0);
+    return { search, page };
+}
+
+async function loadGroups(search: string, page: number): Promise<GroupResults> {
+    const service = new GroupService(serverAuthProvider);
+
+    if (search) {
+        // Name search via backend; paginate client-side when needed.
+        const all = await service.findByName(search);
+        const totalElements = all.length;
+        const totalPages = Math.max(1, Math.ceil(totalElements / PAGE_SIZE));
+        const safePage = Math.min(page, totalPages - 1);
+        return {
+            items: all.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE),
+            page: safePage,
+            totalPages,
+            totalElements,
+            hasPrev: safePage > 0,
+            hasNext: safePage < totalPages - 1,
+        };
+    }
+
+    const halPage = await service.getGroupsPage(page, PAGE_SIZE);
+    const info = halPage.page;
+    const totalElements = info?.totalElements ?? halPage.items.length;
+    const totalPages = Math.max(1, info?.totalPages ?? Math.ceil(totalElements / PAGE_SIZE));
+    return {
+        items: halPage.items,
+        page: info?.number ?? page,
+        totalPages,
+        totalElements,
+        hasPrev: !!halPage.links.prev,
+        hasNext: !!halPage.links.next,
+    };
+}
+
+function pageHref(search: string, page: number): string {
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    params.set("page", String(page));
+    return `/groups?${params.toString()}`;
+}
+
+async function GroupsResults({ search, page }: { search: string; page: number }) {
+    let results: GroupResults;
+    try {
+        results = await loadGroups(search, page);
+    } catch (error) {
+        return (
+            <ErrorState
+                title="No hemos podido cargar los grupos"
+                message={getErrorMessage(error)}
+                action={<Button asChild variant="outline"><Link href="/groups">Reintentar</Link></Button>}
+            />
+        );
+    }
+
+    return (
+        <div className="flex flex-col gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-soft">
+                <p role="status">
+                    {results.totalElements === 0
+                        ? "Sin resultados"
+                        : `${results.totalElements} ${results.totalElements === 1 ? "grupo" : "grupos"}`}
+                </p>
+                <p>Página {results.page + 1} de {results.totalPages}</p>
+            </div>
+
+            {results.items.length === 0 ? (
+                <EmptyState
+                    title="No hay grupos con ese nombre"
+                    description="Prueba con otro término o limpia la búsqueda."
+                    action={<Button asChild variant="outline"><Link href="/groups">Limpiar búsqueda</Link></Button>}
+                />
+            ) : (
+                <ul className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-5">
+                    {results.items.map((group, i) => (
+                        <li key={groupId(group) ?? i}>
+                            <GroupCard group={group} />
+                        </li>
+                    ))}
+                </ul>
+            )}
+
+            {results.totalPages > 1 && (
+                <Pagination>
+                    <PaginationContent>
+                        {results.hasPrev && (
+                            <PaginationItem>
+                                <PaginationLink
+                                    href={pageHref(search, results.page - 1)}
+                                    aria-label="Página anterior"
+                                >
+                                    Anterior
+                                </PaginationLink>
+                            </PaginationItem>
+                        )}
+                        <PaginationItem>
+                            <PaginationLink
+                                href={pageHref(search, results.page)}
+                                isActive
+                                aria-label={`Página ${results.page + 1}`}
+                            >
+                                {results.page + 1}
+                            </PaginationLink>
+                        </PaginationItem>
+                        {results.hasNext && (
+                            <PaginationItem>
+                                <PaginationLink
+                                    href={pageHref(search, results.page + 1)}
+                                    aria-label="Página siguiente"
+                                >
+                                    Siguiente
+                                </PaginationLink>
+                            </PaginationItem>
+                        )}
+                    </PaginationContent>
+                </Pagination>
+            )}
+        </div>
+    );
+}
+
 export const metadata = { title: "Grupos" };
 
-export default async function GroupsPage() {
-    const user = await requireUser("/groups");
-    const auth = serverAuthProvider;
-
-    let groups: Group[] = [];
-    let error: string | null = null;
-
-    try {
-        groups = await new GroupService(auth).getAllGroups();
-    } catch (err) {
-        error = getErrorMessage(err);
-        groups = [];
-    }
+export default async function GroupsPage({
+    searchParams,
+}: {
+    searchParams: Promise<URLSearchParams>;
+}) {
+    const { search, page } = normalize(await searchParams);
 
     return (
         <PageContainer>
@@ -33,37 +171,28 @@ export default async function GroupsPage() {
                 title="Grupos"
                 description="Descubre y únete a grupos de la comunidad."
                 actions={
-                    <Button asChild>
-                        <Link href="/groups/new">Crear grupo</Link>
-                    </Button>
+                    <div className="flex items-center gap-3">
+                        <form action="/groups" method="get" className="flex items-center gap-2">
+                            <input
+                                name="search"
+                                defaultValue={search}
+                                className="border border-input rounded-md px-3 py-2 text-sm w-[200px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                placeholder="Buscar por nombre"
+                            />
+                            <Button type="submit" size="sm">
+                                Buscar
+                            </Button>
+                        </form>
+                        <Button asChild>
+                            <Link href="/groups/new">Crear grupo</Link>
+                        </Button>
+                    </div>
                 }
             />
 
-            {error ? (
-                <ErrorState title="No se han podido cargar los grupos" message={error} />
-            ) : groups.length === 0 ? (
-                <EmptyState
-                    title="Todavía no hay grupos"
-                    description="Sé el primero en crear un grupo y organiza tus propias quedadas."
-                    action={<Button asChild><Link href="/groups/new">Crear grupo</Link></Button>}
-                />
-            ) : (
-                <ul className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-5">
-                    {groups.map((group) => (
-                        <li key={groupId(group) ?? group.name}>
-                            <article className="card border p-5 hover:shadow-md transition-shadow cursor-pointer group">
-                                <h3 className="text-xl font-bold">{group.name}</h3>
-                                {group.description && (
-                                    <p className="text-sm text-ink-soft mt-2 line-clamp-2">{group.description}</p>
-                                )}
-                                <Link href={`/groups/${groupId(group)}`} className="mt-4 inline-block text-primary hover:underline">
-                                    Ver grupo →
-                                </Link>
-                            </article>
-                        </li>
-                    ))}
-                </ul>
-            )}
+            <Suspense fallback={<CardGridSkeleton />}>
+                <GroupsResults search={search} page={page} />
+            </Suspense>
         </PageContainer>
     );
 }

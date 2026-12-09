@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GroupService } from "@/api/groupApi";
 import { MembershipService } from "@/api/membershipApi";
-import { UsersService } from "@/api/userApi";
 import { ErrorState } from "@/components/common/ErrorState";
 import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -17,6 +16,8 @@ import { groupId } from "@/types/group";
 import type { Membership, MembershipStatus, GroupRole } from "@/types/membership";
 import { isActiveMembership } from "@/types/membership";
 import { userLabel } from "@/types/user";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 export const metadata: Metadata = { title: "Detalle del grupo" };
 
@@ -68,6 +69,18 @@ export default async function GroupDetailPage({
     const viewerIsMember = !!viewerMembership && isActiveMembership(viewerMembership.status);
     const viewerHasPending = !!memberships.find((m) => m.member === user.username && m.status === "PENDING");
 
+    const visibilityLabels: Record<string, string> = {
+        PUBLIC: "Pública",
+        PRIVATE: "Privada",
+        GROUP: "Solo grupo",
+    };
+
+    const visibilityVariants: Record<string, "default" | "outline" | "secondary" | "ghost"> = {
+        PUBLIC: "default",
+        PRIVATE: "outline",
+        GROUP: "secondary",
+    };
+
     return (
         <PageContainer>
             <PageHeader
@@ -85,11 +98,33 @@ export default async function GroupDetailPage({
                                 <Link href="#">Unirse al grupo</Link>
                             </Button>
                         )}
+                        <Badge
+                            variant={visibilityVariants[group.visibility ?? "PUBLIC"]}
+                            data-testid="group-visibility"
+                        >
+                            {visibilityLabels[group.visibility ?? "PUBLIC"]}
+                        </Badge>
                     </div>
                 }
             />
 
             {error && <ErrorState title="Error" message={error} />}
+
+            <section className="mb-8 flex items-center gap-4">
+                {group.avatarUrl ? (
+                    <Avatar className="size-16">
+                        <img src={group.avatarUrl} alt={`${group.name} avatar`} />
+                    </Avatar>
+                ) : (
+                    <AvatarFallback className="size-16">
+                        {group.name.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase()}
+                    </AvatarFallback>
+                )}
+                <div>
+                    <h2 className="text-xl font-semibold">{group.name}</h2>
+                    <p className="text-sm text-ink-soft">{group.description ?? "Sin descripción."}</p>
+                </div>
+            </section>
 
             <section className="mb-10">
                 <h2 className="text-2xl font-bold mb-4">Miembros ({activeMembers.length})</h2>

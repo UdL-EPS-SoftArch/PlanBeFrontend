@@ -45,3 +45,21 @@ Feature: Grupos
     Given I have created a group with a unique name
     When I search groups by that name
     Then I should find the created group
+
+  Scenario: Un usuario anónimo ve los grupos públicos
+    Given I am not signed in
+    When I open the page "/groups"
+    Then I should see the groups list heading
+    And I should not see the "Crear grupo" button in the header actions
+
+  Scenario: El detalle del grupo muestra la insignia de visibilidad y el avatar
+    Given I have created a group
+    When I open the group detail page
+    Then I should see the group visibility badge
+    And I should see the group avatar or initials
+
+  Scenario: Buscar grupos por nombre desde el listado
+    Given I have created a group with a unique name
+    When I open the groups list page
+    And I search for the created group name
+    Then I should find the created group in the search results

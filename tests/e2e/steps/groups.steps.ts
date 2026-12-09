@@ -47,8 +47,11 @@ Given('I am signed in as a group owner', async function () {
   this.groupOwner = await createAndSignInUser(this.page, 'owner');
 });
 
+Given('I am not signed in', async function () {
+  await this.page.context().clearCookies();
+});
+
 Given('I have created a group', async function () {
-  // First ensure we have a signed-in user
   if (!this.groupOwner) {
     this.groupOwner = await createAndSignInUser(this.page, 'owner');
   }
@@ -85,7 +88,6 @@ Given('I have created a group with a unique name', async function () {
   this.uniqueGroupName = this.groupName;
 });
 
-
 When('I open the group detail page', async function () {
   await this.page.goto(`${WEB_BASE_URL}/groups/${this.groupId}`);
 });
@@ -113,7 +115,6 @@ When('I update the group name and description', async function () {
 
 When('I delete the group', async function () {
   await this.page.getByTestId('delete-group').click();
-  // Confirm deletion if there's a confirmation dialog
   await this.page.getByRole('button', { name: /confirmar|sí|delete|eliminar/i }).click();
 });
 
@@ -123,6 +124,15 @@ When('I search groups by my username', async function () {
 
 When('I search groups by that name', async function () {
   await this.page.goto(`${WEB_BASE_URL}/groups/search/findByName?name=${encodeURIComponent(this.uniqueGroupName)}`);
+});
+
+When('I open the groups list page', async function () {
+  await this.page.goto(`${WEB_BASE_URL}/groups`);
+});
+
+When('I search for the created group name', async function () {
+  await this.page.fill('input[name="search"]', this.uniqueGroupName!);
+  await this.page.getByRole('button', { name: /buscar/i }).click();
 });
 
 Then('I should see the group creation form', async function () {
@@ -150,6 +160,14 @@ Then('I should see the created group in my groups', async function () {
   await expect(this.page.getByRole('heading', { level: 3, name: this.groupName! })).toBeVisible({ timeout: 15_000 });
 });
 
+Then('I should see the groups list heading', async function () {
+  await expect(this.page.getByRole('heading', { level: 1 })).toHaveText('Grupos');
+});
+
+Then('I should not see the "Crear grupo" button in the header actions', async function () {
+  await expect(this.page.getByRole('link', { name: /crear grupo/i })).not.toBeVisible();
+});
+
 Then('I should see the group edit form', async function () {
   await expect(this.page.getByRole('heading', { level: 1, name: 'Editar grupo' })).toBeVisible();
   await expect(this.page.getByTestId('group-form')).toBeVisible();
@@ -171,4 +189,16 @@ Then('I should not see the deleted group', async function () {
 
 Then('I should find the created group', async function () {
   await expect(this.page.getByRole('heading', { level: 3, name: this.groupName! })).toBeVisible({ timeout: 15_000 });
+});
+
+Then('I should see the group visibility badge', async function () {
+  await expect(this.page.getByTestId('group-visibility')).toBeVisible();
+});
+
+Then('I should see the group avatar or initials', async function () {
+  await expect(this.page.getByRole('img').first()).toBeVisible();
+});
+
+Then('I should find the created group in the search results', async function () {
+  await expect(this.page.getByRole('heading', { level: 3, name: this.uniqueGroupName! })).toBeVisible({ timeout: 15_000 });
 });
