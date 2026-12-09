@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Clock, MapPin, Pencil, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatPrice } from "@/lib/format";
 import { catalogId, catalogLabel, meetupId, type MeetupEntity } from "@/types/meetup";
 import type { ParticipationStatus } from "@/types/participation";
+import { ParticipationStatusBadge } from "@/components/participation/ParticipationBadge";
 
 const TIME_ZONE = "Europe/Madrid";
 
@@ -15,12 +17,6 @@ const STATUS: Record<string, { label: string; variant: "success" | "warning" | "
     DRAFT: { label: "Borrador", variant: "muted" },
 };
 
-const PARTICIPATION_STATUS: Record<string, { label: string; variant: "success" | "warning" | "muted" }> = {
-    CONFIRMED: { label: "Confirmada", variant: "success" },
-    WAITING: { label: "En lista de espera", variant: "warning" },
-    CANCELLED: { label: "Cancelada", variant: "muted" },
-};
-
 const VISIBILITY: Record<string, string> = { PUBLIC: "Pública", PRIVATE: "Privada", GROUP: "Grupo" };
 
 export function MeetupStatusBadge({ status }: { status?: MeetupEntity["status"] }) {
@@ -28,13 +24,6 @@ export function MeetupStatusBadge({ status }: { status?: MeetupEntity["status"] 
     if (!id) return null;
     const s = STATUS[id] ?? { label: catalogLabel(status) ?? id, variant: "muted" as const };
     return <Badge variant={s.variant}>{s.label}</Badge>;
-}
-
-/** Status of the current user's participation, kept separate from the meetup's own status. */
-export function ParticipationStatusBadge({ status }: { status?: ParticipationStatus }) {
-    if (!status) return null;
-    const s = PARTICIPATION_STATUS[status] ?? { label: catalogLabel(status) ?? status, variant: "muted" as const };
-    return <Badge variant={s.variant} data-testid="participation-status">{s.label}</Badge>;
 }
 
 function formatWhen(start: string, end?: string): string {
@@ -54,11 +43,14 @@ export function MeetupCard({
     context,
     participationStatus,
     showEdit = false,
+    footer,
 }: {
     meetup: MeetupEntity;
     context?: "organizer" | "participant";
     participationStatus?: ParticipationStatus;
     showEdit?: boolean;
+    /** Extra content below the card's links, e.g. the participation actions of `/me/meetups`. */
+    footer?: ReactNode;
 }) {
     const start = new Date(meetup.startDate);
     const day = start.toLocaleDateString("es-ES", { day: "2-digit", timeZone: TIME_ZONE });
@@ -119,6 +111,7 @@ export function MeetupCard({
                     </Link>
                 )}
             </div>
+            {footer}
         </article>
     );
 }

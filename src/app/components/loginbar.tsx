@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, ChevronDown, LogOut, Plus, UserRound } from "lucide-react";
+import { Bell, ChevronDown, LogOut, Mail, Plus, UserRound } from "lucide-react";
 import { useAuth } from "@/app/components/authentication";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -69,6 +69,9 @@ export default function Loginbar() {
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
                         <Link href="/me/notifications"><Bell aria-hidden="true" />Notificaciones</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                        <Link href="/me/invitations"><Mail aria-hidden="true" />Invitaciones</Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild className="lg:hidden">
                         <Link href="/meetups/new"><Plus aria-hidden="true" />Crear quedada</Link>

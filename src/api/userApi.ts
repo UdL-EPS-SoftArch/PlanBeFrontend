@@ -1,4 +1,4 @@
-import { getHal, mergeHal, mergeHalArray, postHal, patchHal } from "./halClient";
+import { getHal, mergeHal, mergeHalArray, postHal, patchHal, withQuery } from "./halClient";
 import type { AuthProvider } from "@/lib/authProvider";
 import { HalError } from "@/lib/errors";
 import { User, UserValidationErrors, FieldError, UserFormData } from "@/types/user";
@@ -53,6 +53,14 @@ export class UsersService {
         const resource = await getHal('/users', this.authProvider);
         const embedded = resource.embeddedArray('users') || [];
         return mergeHalArray<User>(embedded);
+    }
+
+    /** `GET /users/search/findByIdContaining?text=…`: usernames containing `text` (used to pick an invitee). */
+    async searchUsers(text: string): Promise<User[]> {
+        const query = text.trim();
+        if (!query) return [];
+        const resource = await getHal(withQuery('/users/search/findByIdContaining', { text: query }), this.authProvider);
+        return mergeHalArray<User>(resource.embeddedArray('users') || []);
     }
 
     async getUserById(id: string): Promise<User> {
