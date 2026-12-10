@@ -41,3 +41,9 @@ export function getRoleHierarchy(role: GroupRole): number {
             return 0;
     }
 }
+
+/** `membership.member` may be a bare username or a HAL URI like `/users/foo` or `http://host/users/foo`. Returns just the username. */
+export function memberUsername(member: string | undefined): string | undefined {
+    if (!member) return undefined;
+    return member.split("/").filter(Boolean).pop();
+}
