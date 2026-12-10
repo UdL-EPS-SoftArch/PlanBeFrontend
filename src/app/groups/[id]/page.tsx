@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GroupService } from "@/api/groupApi";
 import { MembershipService } from "@/api/membershipApi";
+import { MeetupService } from "@/api/meetupApi";
 import { ErrorState } from "@/components/common/ErrorState";
 import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -13,13 +14,18 @@ import { requireUser } from "@/lib/session";
 import { getErrorMessage } from "@/lib/errors";
 import type { Group } from "@/types/group";
 import { groupId } from "@/types/group";
+import type { Meetup } from "@/types/meetup";
 import type { Membership, MembershipStatus, GroupRole } from "@/types/membership";
 import { isActiveMembership, memberUsername } from "@/types/membership";
 import { userLabel } from "@/types/user";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Users } from "lucide-react";
 import { GroupActions } from "@/components/groups/GroupActions";
 import { MemberList } from "@/components/groups/MemberList";
+import { JoinGroupButton } from "@/components/groups/JoinGroupButton";
+import { MeetupCard } from "@/components/meetups/MeetupCard";
+import { EmptyState } from "@/components/common/EmptyState";
 
 export const metadata: Metadata = { title: "Detalle del grupo" };
 
@@ -34,6 +40,7 @@ export default async function GroupDetailPage({
 
     let group: Group | null = null;
     let memberships: Membership[] = [];
+    let groupMeetups: Meetup[] = [];
     let error: string | null = null;
 
     try {
@@ -57,6 +64,13 @@ export default async function GroupDetailPage({
         memberships = await new MembershipService(auth).findByGroupId(gid);
     } catch {
         memberships = [];
+    }
+
+    try {
+        const gid = groupId(group) ?? id;
+        groupMeetups = await new MeetupService(auth).findByGroupId(gid);
+    } catch {
+        groupMeetups = [];
     }
 
     const activeMembers = memberships.filter((m) => isActiveMembership(m.status));
@@ -98,9 +112,7 @@ export default async function GroupDetailPage({
                             </Button>
                         )}
                         {!viewerIsMember && !viewerHasPending && (
-                            <Button asChild data-testid="join-group">
-                                <Link href="#">Unirse al grupo</Link>
-                            </Button>
+                            <JoinGroupButton groupId={id} viewerUsername={user.username} />
                         )}
                         <Badge
                             variant={visibilityVariants[group.visibility ?? "PUBLIC"]}
@@ -141,6 +153,25 @@ export default async function GroupDetailPage({
                     <GroupActions groupId={id} />
                 )}
             </div>
+
+            <section className="mt-12">
+                <h2 className="text-2xl font-bold mb-4">Quedadas del grupo</h2>
+                {groupMeetups.length === 0 ? (
+                    <EmptyState
+                        title="No hay quedadas en este grupo"
+                        description="Sé el primero en crear una quedada del grupo."
+                        icon={<Users className="size-8" />}
+                    />
+                ) : (
+                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
+                        {groupMeetups.map((meetup) => (
+                            <li key={meetup.id}>
+                                <MeetupCard meetup={meetup} />
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </section>
         </PageContainer>
     );
 }
