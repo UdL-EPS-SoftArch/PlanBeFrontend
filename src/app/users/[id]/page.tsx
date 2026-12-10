@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { UsersService } from "@/api/userApi";
@@ -89,10 +89,11 @@ function UserDetail() {
         }
     }, [currentAge]);
 
-    const authProvider = clientAuthProvider();
-    const usersService = new UsersService(authProvider);
-    const interestService = new InterestService(authProvider);
-    const reviewService = new ReviewService(authProvider);
+    // Stable instances: they are effect dependencies, and new ones on every render re-ran the
+    // loading effect forever (an endless stream of requests to the backend).
+    const usersService = useMemo(() => new UsersService(clientAuthProvider()), []);
+    const interestService = useMemo(() => new InterestService(clientAuthProvider()), []);
+    const reviewService = useMemo(() => new ReviewService(clientAuthProvider()), []);
 
     useEffect(() => {
         let active = true;
@@ -160,7 +161,7 @@ function UserDetail() {
         checkCurrentUser();
 
         return () => { active = false; };
-    }, [userId, usersService, interestService, reset]);
+    }, [userId, usersService, interestService, reviewService, reset]);
 
     // Show success message if updated param is present
     useEffect(() => {

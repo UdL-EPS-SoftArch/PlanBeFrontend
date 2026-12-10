@@ -18,6 +18,11 @@ type World = {
 async function createOpenMeetup(world: World): Promise<string> {
   if (!world.meetupOwner) world.meetupOwner = await createUser(world.api, 'owner');
   const api = await authContext(world.meetupOwner);
+  // The backend rejects meetups in the past, so the dates are always a year ahead; the meetup is
+  // then marked FINISHED by the owner (finishMeetup).
+  const start = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  start.setUTCHours(10, 0, 0, 0);
+  const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
   try {
     const response = await api.post('/meetups', {
       data: {
@@ -27,8 +32,8 @@ async function createOpenMeetup(world: World): Promise<string> {
         category: 'SPORTS',
         visibility: 'PUBLIC',
         status: 'OPEN',
-        startDate: '2026-01-10T10:00:00Z',
-        endDate: '2026-01-10T12:00:00Z',
+        startDate: start.toISOString(),
+        endDate: end.toISOString(),
       },
     });
     expect(response.status()).toBe(201);
