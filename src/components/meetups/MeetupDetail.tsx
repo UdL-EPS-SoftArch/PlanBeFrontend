@@ -16,6 +16,7 @@ import {
     Users,
 } from "lucide-react";
 import { CommentSection, type CommentViewer } from "@/components/comments/CommentSection";
+import { MeetupReviews } from "@/components/reviews/MeetupReviews";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageContainer } from "@/components/common/PageContainer";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +31,7 @@ import type { MeetupDetailData } from "@/types/meetupDetail";
 import { userLabel } from "@/types/user";
 import { MeetupActions } from "./MeetupActions";
 import { MeetupStatusBadge } from "./MeetupCard";
+import { ParticipationStatusBadge } from "@/components/participation/ParticipationBadge";
 
 const TIME_ZONE = "Europe/Madrid";
 
@@ -185,7 +187,7 @@ export function MeetupDetail({
                                 {recurrence}
                             </Badge>
                             {isFull && <Badge variant="warning">Completa</Badge>}
-                            {participation?.status === "WAITING" && <Badge variant="accent">En lista de espera</Badge>}
+                            {participation?.status === "WAITING" && <ParticipationStatusBadge status="WAITING" />}
                         </div>
                         <h1 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl">{meetup.title}</h1>
                         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-soft">
@@ -268,14 +270,18 @@ export function MeetupDetail({
                         canComment={permissions.canComment}
                         viewer={commentViewer}
                     />
-                    <Placeholder
-                        id="valoraciones"
-                        title="Valoraciones"
-                        description={permissions.canRate
-                            ? "Podrás valorar la quedada cuando la sección de valoraciones esté disponible."
-                            : "Las valoraciones se abrirán para quienes hayan participado con plaza confirmada."}
-                        icon={<Star />}
-                    />
+                    <section id="valoraciones" aria-label="Valoraciones" className="scroll-mt-8 rounded-xl border bg-card p-5">
+                        <div className="mb-4 flex items-center gap-2">
+                            <Star className="size-5 text-ink-soft" aria-hidden="true" />
+                            <h2 className="font-display text-xl font-semibold">Valoraciones</h2>
+                        </div>
+                        <MeetupReviews
+                            meetupId={meetupId}
+                            initialReview={data.myReview}
+                            canRate={permissions.canRate}
+                            isFinished={meetup.status === "FINISHED"}
+                        />
+                    </section>
                     <Placeholder
                         id="chat"
                         title="Chat"
@@ -306,7 +312,11 @@ export function MeetupDetail({
                         meetupId={meetupId}
                         permissions={permissions}
                         participationId={participation?.id}
+                        participationStatus={participation?.status}
                         joinEligibility={eligibility}
+                        isFull={isFull}
+                        visibility={meetup.visibility}
+                        organizerUsername={organizer?.username}
                     />
                 </aside>
             </div>
