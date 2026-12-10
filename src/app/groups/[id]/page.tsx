@@ -14,7 +14,7 @@ import { getErrorMessage } from "@/lib/errors";
 import type { Group } from "@/types/group";
 import { groupId } from "@/types/group";
 import type { Membership, MembershipStatus, GroupRole } from "@/types/membership";
-import { isActiveMembership } from "@/types/membership";
+import { isActiveMembership, memberUsername } from "@/types/membership";
 import { userLabel } from "@/types/user";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -53,7 +53,8 @@ export default async function GroupDetailPage({
     }
 
     try {
-        memberships = await new MembershipService(auth).findByGroupId(groupId(group) ?? id);
+        const gid = groupId(group) ?? id;
+        memberships = await new MembershipService(auth).findByGroupId(gid);
     } catch {
         memberships = [];
     }
@@ -65,12 +66,12 @@ export default async function GroupDetailPage({
     const viewerIsOwnerOrAdmin =
         ownedByUsername === user.username ||
         activeMembers.some(
-            (m) => (m.role === "OWNER" || m.role === "ADMIN") && m.member === user.username,
+            (m) => (m.role === "OWNER" || m.role === "ADMIN") && memberUsername(m.member) === user.username,
         );
 
-    const viewerMembership = memberships.find((m) => m.member === user.username);
+    const viewerMembership = memberships.find((m) => memberUsername(m.member) === user.username);
     const viewerIsMember = !!viewerMembership && isActiveMembership(viewerMembership.status);
-    const viewerHasPending = !!memberships.find((m) => m.member === user.username && m.status === "PENDING");
+    const viewerHasPending = !!memberships.find((m) => memberUsername(m.member) === user.username && m.status === "PENDING");
 
     const visibilityLabels: Record<string, string> = {
         PUBLIC: "Pública",

@@ -108,7 +108,41 @@ export class MembershipService {
     }
 
     /** All membership searches return `List<Membership>`, embedded under the `memberships` relation. */
-    private readMemberships(resource: Resource): Membership[] {
-        return getEmbedded<MembershipEntity>(resource, "memberships");
+    private async readMemberships(resource: Resource): Promise<Membership[]> {
+        const embedded = getEmbedded<MembershipEntity>(resource, "memberships");
+        const result: Membership[] = [];
+        for (const m of embedded) {
+            const original = m.original() as MembershipEntity;
+            let member = original.member;
+            // `member` may be a HAL link path like `/memberships/{id}/member` or an absolute URL
+            // rather than a bare username. Follow it to get the actual user's username.
+            const memberLink = m.link("member")?.href ?? member;
+            if (memberLink && (memberLink.startsWith("http") || memberLink.startsWith("/memberships/"))) {
+                try {
+                    const userResource = await getHal(memberLink, this.authProvider);
+                    member = (userResource.original() as { username?: string }).username ?? member;
+                } catch {
+                    // Keep the raw member value when the user is not visible.
+                }
+            }
+            // Embedded Spring Data REST resources don't include `id` directly; extract it
+            // from the HAL self link so that update/delete operations work.
+            const membershipId = MembershipService.extractMembershipId(m);
+            if (membershipId !== undefined && membershipId !== null) {
+                original.id = membershipId as number;
+            }
+            result.push({ ...original, member } as Membership);
+        }
+        return result;
+    }
+
+    /** Extracts the membership id from its HAL self link when `id` is absent from embedded resources. */
+    static extractMembershipId(m: Resource & { original(): any }): string | number | undefined {
+        const original = m.original();
+        if (original.id) return original.id;
+        const selfHref = m.link("self")?.href;
+        if (selfHref) return selfHref.split("/").pop();
+        if (original.uri) return String(original.uri).split("/").pop();
+        return undefined;
     }
 }

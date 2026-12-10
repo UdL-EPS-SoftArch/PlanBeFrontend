@@ -383,6 +383,31 @@ Given('I have added an active member to the group', async function () {
   }
 });
 
+Given('I am an active member of the group', async function () {
+  // Ensure the group owner is an active member with OWNER role
+  const api = await request.newContext({
+    baseURL: API_BASE_URL,
+    extraHTTPHeaders: {
+      Accept: 'application/hal+json',
+      Authorization: basicHeader(this.groupOwner),
+    },
+  });
+  try {
+    const response = await api.post('/memberships', {
+      data: {
+        group: `/groups/${this.groupId}`,
+        member: `${API_BASE_URL}/users/${this.groupOwner}`,
+        status: 'ACTIVE',
+        role: 'OWNER',
+      },
+      headers: { 'Content-Type': 'application/json' },
+    });
+    expect([201, 409]).toContain(response.status());
+  } finally {
+    await api.dispose();
+  }
+});
+
 Given('another user is a regular member of the group', async function () {
   // Create another user and add them as a regular member
   const memberUsername = unique('regular');
@@ -426,15 +451,11 @@ Given('another user is a regular member of the group', async function () {
 });
 
 When('I change the member role to {string}', async function (newRole: string) {
-  // Find the member card and use the dropdown to change role
-  const memberCard = this.page.getByTestId(`member-role-${this.testMemberUsername}`);
-  await expect(memberCard).toBeVisible();
-
   // Click the "Cambiar rol" button for this member
-  await this.page.getByTestId(`member-role-${this.testMemberUsername}`).locator('..').locator('button:has-text("Cambiar rol")').click();
+  await this.page.getByTestId(`change-role-${this.testMemberUsername}`).click();
 
   // Select the new role from dropdown
-  await this.page.getByRole('menuitem', { name: newRole }).click();
+  await this.page.getByRole('menuitem', { name: new RegExp(`^${newRole}$`, 'i') }).click();
 
   // Wait for the role badge to update
   await expect(this.page.getByTestId(`member-role-${this.testMemberUsername}`)).toHaveText(newRole);
@@ -457,7 +478,7 @@ When('I try to change my own role from {string} to {string}', async function (fr
   await expect(ownerMemberCard).toBeVisible();
 
   // Click the "Cambiar rol" button for owner
-  await this.page.getByTestId(`member-role-${this.groupOwner}`).locator('..').locator('button:has-text("Cambiar rol")').click();
+  await this.page.getByTestId(`change-role-${this.groupOwner}`).click();
 
   // Try to select the new role
   await this.page.getByRole('menuitem', { name: toRole }).click();
@@ -486,8 +507,8 @@ Then('the member should no longer be in the active members list', async function
 });
 
 Then('I should see an error message', async function () {
-  // Check for error toast or inline error
-  await expect(this.page.getByRole('alert')).toBeVisible({ timeout: 5_000 });
+  // Check for error toast or inline error (exclude the route announcer)
+  await expect(this.page.getByText(/error|no puede|no se puede|obligatorio/i)).toBeVisible({ timeout: 5_000 });
 });
 
 Then('they should not see member action controls', async function () {

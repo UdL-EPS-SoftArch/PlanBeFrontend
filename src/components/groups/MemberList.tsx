@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useRouter } from "next/navigation";
 import { getErrorMessage } from "@/lib/errors";
 import type { Membership, MembershipStatus, GroupRole } from "@/types/membership";
-import { isActiveMembership, managesGroup } from "@/types/membership";
+import { isActiveMembership, managesGroup, memberUsername } from "@/types/membership";
 import { userInitials } from "@/types/user";
 
 interface MemberListProps {
@@ -68,7 +68,9 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
     const activeMembers = memberships.filter((m) => isActiveMembership(m.status));
     const pendingRequests = memberships.filter((m) => m.status === "PENDING");
 
-    const viewerMembership = memberships.find((m) => m.member === viewerUsername && isActiveMembership(m.status));
+    const viewerMembership = memberships.find(
+        (m) => memberUsername(m.member) === viewerUsername && isActiveMembership(m.status),
+    );
     const viewerIsAdmin = viewerMembership?.role === "ADMIN";
 
     const canManage = viewerIsOwner || viewerIsAdmin;
@@ -79,7 +81,7 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
         try {
             const service = new MembershipService(clientAuthProvider());
             await service.updateMembership(membershipId, { role: newRole });
-            router.refresh();
+            await router.refresh();
         } catch (err) {
             setError(getErrorMessage(err));
         } finally {
@@ -93,7 +95,7 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
         try {
             const service = new MembershipService(clientAuthProvider());
             await service.deleteMembership(membershipId);
-            router.refresh();
+            await router.refresh();
         } catch (err) {
             setError(getErrorMessage(err));
         } finally {
@@ -107,7 +109,7 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
         try {
             const service = new MembershipService(clientAuthProvider());
             await service.updateMembership(membershipId, { status: "ACTIVE" });
-            router.refresh();
+            await router.refresh();
         } catch (err) {
             setError(getErrorMessage(err));
         } finally {
@@ -121,7 +123,7 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
         try {
             const service = new MembershipService(clientAuthProvider());
             await service.deleteMembership(membershipId);
-            router.refresh();
+            await router.refresh();
         } catch (err) {
             setError(getErrorMessage(err));
         } finally {
@@ -130,10 +132,10 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
     }
 
     function renderMember(membership: Membership, isPending: boolean) {
-        const memberName = membership.member ?? "Usuario desconocido";
+        const memberName = memberUsername(membership.member) ?? membership.member ?? "Usuario desconocido";
         const isViewer = memberName === viewerUsername;
         const currentRole = membership.role ?? "MEMBER";
-        const canChangeRole = canManage && !isViewer;
+        const canChangeRole = canManage;
 
         // Owner cannot demote themselves
         const isOwnerSelf = isViewer && viewerIsOwner;
@@ -165,7 +167,12 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
                     <div className="flex items-center gap-2">
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button variant="outline" size="sm" disabled={busyMembershipId === membership.id}>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={busyMembershipId === membership.id}
+                                    data-testid={`change-role-${memberName}`}
+                                >
                                     Cambiar rol
                                 </Button>
                             </DropdownMenuTrigger>
@@ -185,7 +192,7 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
                                             }
                                             updateMemberRole(membership.id!, option.value);
                                         }}
-                                        disabled={busyMembershipId === membership.id || option.value === currentRole || (isOwnerSelf && option.value !== "OWNER")}
+                                        disabled={busyMembershipId === membership.id || option.value === currentRole}
                                     >
                                         {option.label}
                                     </DropdownMenuItem>

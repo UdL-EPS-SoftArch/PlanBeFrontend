@@ -104,6 +104,7 @@ Feature: Grupos
 
   Scenario: El OWNER no puede quitarse su propio rol sin transferir la propiedad
     Given I have created a group
+    And I am an active member of the group
     When I open the group detail page
     And I try to change my own role from "OWNER" to "ADMIN"
     Then I should see an error message
