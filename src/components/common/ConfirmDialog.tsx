@@ -25,6 +25,7 @@ export function ConfirmDialog({
     cancelLabel = "Volver",
     destructive = true,
     onConfirm,
+    children,
 }: {
     trigger: React.ReactNode;
     title: string;
@@ -33,6 +34,8 @@ export function ConfirmDialog({
     cancelLabel?: string;
     destructive?: boolean;
     onConfirm: () => void | Promise<void>;
+    /** Extra content between the description and the buttons (e.g. a list of consequences). */
+    children?: React.ReactNode;
 }) {
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -55,6 +58,7 @@ export function ConfirmDialog({
                     <DialogTitle>{title}</DialogTitle>
                     {description && <DialogDescription>{description}</DialogDescription>}
                 </DialogHeader>
+                {children}
                 <DialogFooter>
                     <DialogClose asChild>
                         <Button variant="ghost" disabled={busy}>{cancelLabel}</Button>

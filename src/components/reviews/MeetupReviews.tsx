@@ -13,13 +13,15 @@ type Props = {
   initialReview?: ReviewEntity;
   canRate: boolean;
   isFinished: boolean;
+  /** Signed-in user: may report other people's reviews (RF-11). */
+  viewerUsername?: string;
 };
 
 /**
  * Client-side reviews block for the meetup detail.
  * Loads the review list and the organizer-relevant state is refreshed on router.refresh().
  */
-export function MeetupReviews({ meetupId, initialReview, canRate, isFinished }: Props) {
+export function MeetupReviews({ meetupId, initialReview, canRate, isFinished, viewerUsername }: Props) {
   const [reviews, setReviews] = useState<ReviewView[] | null>(null);
 
   useEffect(() => {
@@ -48,7 +50,7 @@ export function MeetupReviews({ meetupId, initialReview, canRate, isFinished }: 
         {reviews === null ? (
           <p className="text-sm text-ink-soft">Cargando valoraciones…</p>
         ) : (
-          <ReviewList reviews={reviews} />
+          <ReviewList reviews={reviews} viewerUsername={viewerUsername} />
         )}
       </div>
     </div>

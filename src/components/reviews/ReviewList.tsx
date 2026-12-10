@@ -4,10 +4,13 @@ import Link from "next/link";
 import { Star } from "lucide-react";
 import { StarRating } from "./StarRating";
 import { EmptyState } from "@/components/common/EmptyState";
+import { ReportDialog } from "@/components/moderation/ReportDialog";
 import type { ReviewView } from "@/types/review";
 
 type Props = {
   reviews: ReviewView[];
+  /** Signed-in user: «Reportar» is shown on everyone else's reviews. */
+  viewerUsername?: string;
 };
 
 function formatDate(iso?: string) {
@@ -17,7 +20,7 @@ function formatDate(iso?: string) {
   return d.toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Madrid" });
 }
 
-export function ReviewList({ reviews }: Props) {
+export function ReviewList({ reviews, viewerUsername }: Props) {
   if (reviews.length === 0) {
     return (
       <div data-testid="reviews-empty">
@@ -54,6 +57,10 @@ export function ReviewList({ reviews }: Props) {
                   <StarRating value={review.rating} readOnly size="sm" />
                 </div>
               </div>
+              <div className="flex items-center gap-2">
+              {viewerUsername && review.reviewerUsername !== viewerUsername && (
+                <ReportDialog targetUri={`/reviews/${review.id}`} targetLabel="esta valoración" />
+              )}
               {review.meetupId && (
                 <Link
                   href={`/meetups/${review.meetupId}`}
@@ -63,6 +70,7 @@ export function ReviewList({ reviews }: Props) {
                   {review.meetupTitle ? `Ver: ${review.meetupTitle}` : "Ver quedada"}
                 </Link>
               )}
+              </div>
             </div>
             {review.text ? (
               <p className="mt-3 text-sm leading-relaxed text-ink-soft whitespace-pre-wrap" data-testid="review-text">

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { CommentSection, type CommentViewer } from "@/components/comments/CommentSection";
 import { MeetupReviews } from "@/components/reviews/MeetupReviews";
+import { ReportDialog } from "@/components/moderation/ReportDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageContainer } from "@/components/common/PageContainer";
 import { Badge } from "@/components/ui/badge";
@@ -193,6 +194,11 @@ export function MeetupDetail({
                         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-soft">
                             {meetup.description || "Esta quedada aún no tiene descripción."}
                         </p>
+                        {commentViewer && organizer?.username !== commentViewer.username && (
+                            <div className="mt-3">
+                                <ReportDialog targetUri={`/meetups/${meetupId}`} targetLabel="esta quedada" />
+                            </div>
+                        )}
                     </header>
 
                     <section aria-label="Información de la quedada" className="rounded-xl border bg-card p-5">
@@ -280,6 +286,7 @@ export function MeetupDetail({
                             initialReview={data.myReview}
                             canRate={permissions.canRate}
                             isFinished={meetup.status === "FINISHED"}
+                            viewerUsername={commentViewer?.username}
                         />
                     </section>
                     <Placeholder

@@ -18,6 +18,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, CheckCircle } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import { BlockButton } from "@/components/users/BlockButton";
+import { ReportDialog } from "@/components/moderation/ReportDialog";
 
 export default function UserDetailPage() {
     return (
@@ -299,6 +301,14 @@ function UserDetail() {
                         <div>
                             <p className="text-gray-600 dark:text-gray-400">@{user.username}</p>
                         </div>
+
+                        {/* Moderation (RF-11): only on other users' profiles */}
+                        {currentUser && currentUser.username !== user.username && (
+                            <div data-testid="profile-moderation" className="flex flex-wrap items-center gap-2">
+                                <BlockButton targetUsername={user.username} viewerUsername={currentUser.username} />
+                                <ReportDialog targetUri={`/users/${user.username}`} targetLabel="a este usuario" />
+                            </div>
+                        )}
 
                         {/* Email */}
                         {user.email && (
