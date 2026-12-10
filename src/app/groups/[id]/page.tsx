@@ -19,6 +19,7 @@ import { userLabel } from "@/types/user";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { GroupActions } from "@/components/groups/GroupActions";
+import { MemberList } from "@/components/groups/MemberList";
 
 export const metadata: Metadata = { title: "Detalle del grupo" };
 
@@ -127,81 +128,12 @@ export default async function GroupDetailPage({
                 </div>
             </section>
 
-            <section className="mb-10">
-                <h2 className="text-2xl font-bold mb-4">Miembros ({activeMembers.length})</h2>
-                {activeMembers.length === 0 ? (
-                    <p className="text-ink-soft">Este grupo no tiene miembros activos.</p>
-                ) : (
-                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
-                        {activeMembers.map((membership) => {
-                            const memberName = userLabel({
-                                username: membership.member ?? "",
-                                displayName: undefined,
-                            });
-                            return (
-                                <li key={membership.id ?? memberName} className="card p-4 flex flex-col gap-2">
-                                    <h3 className="font-semibold">{memberName}</h3>
-                                    <span className="text-xs text-ink-soft">
-                                        Rol: {membership.role ?? "MEMBER"}
-                                    </span>
-                                    {viewerIsOwnerOrAdmin && membership.member !== user.username && (
-                                        <Button
-                                            key={`remove-${membership.member}`}
-                                            data-testid={`remove-member-${membership.member}`}
-                                            variant="destructive"
-                                            size="sm"
-                                            onClick={() => {}}
-                                        >
-                                            Eliminar miembro
-                                        </Button>
-                                    )}
-                                </li>
-                            );
-                        })}
-                    </ul>
-                )}
-            </section>
-
-            {pendingRequests.length > 0 && viewerIsOwnerOrAdmin && (
-                <section className="mb-10">
-                    <h2 className="text-2xl font-bold mb-4">Solicitudes pendientes ({pendingRequests.length})</h2>
-                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
-                        {pendingRequests.map((membership) => {
-                            const memberName = userLabel({
-                                username: membership.member ?? "",
-                                displayName: undefined,
-                            });
-                            return (
-                                <li key={membership.id ?? memberName} className="card p-4 flex flex-col gap-2">
-                                    <h3 className="font-semibold">{memberName}</h3>
-                                    <span className="text-xs text-ink-soft">Pendiente de aprobación</span>
-                                    <div className="flex gap-2">
-                                        <Button
-                                            data-testid={`approve-membership-${membership.member}`}
-                                            size="sm"
-                                            onClick={() => {}}
-                                        >
-                                            Aprobar
-                                        </Button>
-                                        <Button
-                                            data-testid={`reject-membership-${membership.member}`}
-                                            variant="destructive"
-                                            size="sm"
-                                            onClick={() => {}}
-                                        >
-                                            Rechazar
-                                        </Button>
-                                    </div>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                </section>
-            )}
-
-            {!viewerIsMember && !viewerHasPending && viewerIsOwnerOrAdmin === false && pendingRequests.length === 0 && (
-                <p className="text-ink-soft">No eres miembro de este grupo.</p>
-            )}
+            <MemberList
+                groupId={id}
+                memberships={memberships}
+                viewerUsername={user.username}
+                viewerIsOwner={viewerIsOwnerOrAdmin}
+            />
 
             <div className="mt-10 flex flex-wrap gap-3">
                 {viewerIsOwnerOrAdmin && (

@@ -235,3 +235,268 @@ Then('I should see the group avatar or initials', async function () {
 Then('I should find the created group in the search results', async function () {
   await expect(this.page.getByRole('heading', { level: 3, name: this.uniqueGroupName! })).toBeVisible({ timeout: 15_000 });
 });
+
+// Membership management steps
+async function addMemberViaApi(page: any, groupId: string, memberUsername: string, role: string = 'MEMBER', status: 'ACTIVE' | 'PENDING' = 'PENDING'): Promise<void> {
+  const api = await request.newContext({
+    baseURL: API_BASE_URL,
+    extraHTTPHeaders: {
+      Accept: 'application/hal+json',
+      Authorization: basicHeader(page.groupOwner),
+    },
+  });
+  try {
+    const response = await api.post('/memberships', {
+      data: {
+        group: `/groups/${groupId}`,
+        member: `${API_BASE_URL}/users/${memberUsername}`,
+        status,
+        role,
+      },
+      headers: { 'Content-Type': 'application/json' },
+    });
+    expect(response.status()).toBe(201);
+  } finally {
+    await api.dispose();
+  }
+}
+
+async function approveMemberViaApi(page: any, membershipUri: string): Promise<void> {
+  const api = await request.newContext({
+    baseURL: API_BASE_URL,
+    extraHTTPHeaders: {
+      Accept: 'application/hal+json',
+      Authorization: basicHeader(page.groupOwner),
+    },
+  });
+  try {
+    const response = await api.patch(membershipUri, {
+      data: { status: 'ACTIVE' },
+      headers: { 'Content-Type': 'application/json' },
+    });
+    expect([200, 204]).toContain(response.status());
+  } finally {
+    await api.dispose();
+  }
+}
+
+async function createAndSignInMember(page: any, prefix: string): Promise<string> {
+  const username = unique(prefix);
+  const api = await request.newContext({
+    baseURL: API_BASE_URL,
+    extraHTTPHeaders: { Accept: 'application/hal+json' },
+  });
+  try {
+    const response = await api.post('/users', {
+      data: { username, email: `${username}@sample.app`, password: PASSWORD, displayName: username },
+      headers: { 'Content-Type': 'application/json' },
+    });
+    expect(response.status()).toBe(201);
+  } finally {
+    await api.dispose();
+  }
+  await signInAs(page.page, username);
+  return username;
+}
+
+Given('I have added active members to the group', async function () {
+  // Create another user, add them as a pending member, then approve
+  const memberUsername = unique('member');
+  const memberApi = await request.newContext({
+    baseURL: API_BASE_URL,
+    extraHTTPHeaders: { Accept: 'application/hal+json' },
+  });
+  try {
+    const response = await memberApi.post('/users', {
+      data: { username: memberUsername, email: `${memberUsername}@sample.app`, password: PASSWORD, displayName: memberUsername },
+      headers: { 'Content-Type': 'application/json' },
+    });
+    expect(response.status()).toBe(201);
+    const api = await request.newContext({
+      baseURL: API_BASE_URL,
+      extraHTTPHeaders: {
+        Accept: 'application/hal+json',
+        Authorization: basicHeader(this.groupOwner),
+      },
+    });
+    try {
+      const memResponse = await api.post('/memberships', {
+        data: {
+          group: `/groups/${this.groupId}`,
+          member: `${API_BASE_URL}/users/${memberUsername}`,
+          status: 'PENDING',
+          role: 'MEMBER',
+        },
+        headers: { 'Content-Type': 'application/json' },
+      });
+      expect(memResponse.status()).toBe(201);
+      const body = await memResponse.json();
+      await approveMemberViaApi(this, body._links?.self?.href ?? `/memberships/${body.id}`);
+      this.testMemberUsername = memberUsername;
+    } finally {
+      await api.dispose();
+    }
+  } finally {
+    await memberApi.dispose();
+  }
+});
+
+Given('I have added an active member to the group', async function () {
+  // Create another user, add them as a pending member, then approve
+  const memberUsername = unique('member');
+  const memberApi = await request.newContext({
+    baseURL: API_BASE_URL,
+    extraHTTPHeaders: { Accept: 'application/hal+json' },
+  });
+  try {
+    const response = await memberApi.post('/users', {
+      data: { username: memberUsername, email: `${memberUsername}@sample.app`, password: PASSWORD, displayName: memberUsername },
+      headers: { 'Content-Type': 'application/json' },
+    });
+    expect(response.status()).toBe(201);
+    const api = await request.newContext({
+      baseURL: API_BASE_URL,
+      extraHTTPHeaders: {
+        Accept: 'application/hal+json',
+        Authorization: basicHeader(this.groupOwner),
+      },
+    });
+    try {
+      const memResponse = await api.post('/memberships', {
+        data: {
+          group: `/groups/${this.groupId}`,
+          member: `${API_BASE_URL}/users/${memberUsername}`,
+          status: 'PENDING',
+          role: 'MEMBER',
+        },
+        headers: { 'Content-Type': 'application/json' },
+      });
+      expect(memResponse.status()).toBe(201);
+      const body = await memResponse.json();
+      await approveMemberViaApi(this, body._links?.self?.href ?? `/memberships/${body.id}`);
+      this.testMemberUsername = memberUsername;
+    } finally {
+      await api.dispose();
+    }
+  } finally {
+    await memberApi.dispose();
+  }
+});
+
+Given('another user is a regular member of the group', async function () {
+  // Create another user and add them as a regular member
+  const memberUsername = unique('regular');
+  const memberApi = await request.newContext({
+    baseURL: API_BASE_URL,
+    extraHTTPHeaders: { Accept: 'application/hal+json' },
+  });
+  try {
+    const response = await memberApi.post('/users', {
+      data: { username: memberUsername, email: `${memberUsername}@sample.app`, password: PASSWORD, displayName: memberUsername },
+      headers: { 'Content-Type': 'application/json' },
+    });
+    expect(response.status()).toBe(201);
+    const api = await request.newContext({
+      baseURL: API_BASE_URL,
+      extraHTTPHeaders: {
+        Accept: 'application/hal+json',
+        Authorization: basicHeader(this.groupOwner),
+      },
+    });
+    try {
+      const memResponse = await api.post('/memberships', {
+        data: {
+          group: `/groups/${this.groupId}`,
+          member: `${API_BASE_URL}/users/${memberUsername}`,
+          status: 'PENDING',
+          role: 'MEMBER',
+        },
+        headers: { 'Content-Type': 'application/json' },
+      });
+      expect(memResponse.status()).toBe(201);
+      const body = await memResponse.json();
+      await approveMemberViaApi(this, body._links?.self?.href ?? `/memberships/${body.id}`);
+      this.regularMemberUsername = memberUsername;
+    } finally {
+      await api.dispose();
+    }
+  } finally {
+    await memberApi.dispose();
+  }
+});
+
+When('I change the member role to {string}', async function (newRole: string) {
+  // Find the member card and use the dropdown to change role
+  const memberCard = this.page.getByTestId(`member-role-${this.testMemberUsername}`);
+  await expect(memberCard).toBeVisible();
+
+  // Click the "Cambiar rol" button for this member
+  await this.page.getByTestId(`member-role-${this.testMemberUsername}`).locator('..').locator('button:has-text("Cambiar rol")').click();
+
+  // Select the new role from dropdown
+  await this.page.getByRole('menuitem', { name: newRole }).click();
+
+  // Wait for the role badge to update
+  await expect(this.page.getByTestId(`member-role-${this.testMemberUsername}`)).toHaveText(newRole);
+});
+
+When('I expel the member', async function () {
+  // Find and click the expulsar button for the test member
+  await this.page.getByTestId(`remove-member-${this.testMemberUsername}`).click();
+
+  // Confirm in the dialog
+  await this.page.getByRole('button', { name: /confirmar|sí|expulsar|delete|eliminar/i }).click();
+
+  // Wait for member to disappear from active members list
+  await expect(this.page.getByTestId(`member-role-${this.testMemberUsername}`)).not.toBeVisible({ timeout: 10_000 });
+});
+
+When('I try to change my own role from {string} to {string}', async function (fromRole: string, toRole: string) {
+  // Find the owner's own member card and try to change role
+  const ownerMemberCard = this.page.getByTestId(`member-role-${this.groupOwner}`);
+  await expect(ownerMemberCard).toBeVisible();
+
+  // Click the "Cambiar rol" button for owner
+  await this.page.getByTestId(`member-role-${this.groupOwner}`).locator('..').locator('button:has-text("Cambiar rol")').click();
+
+  // Try to select the new role
+  await this.page.getByRole('menuitem', { name: toRole }).click();
+});
+
+Then('I should see the active members list', async function () {
+  await expect(this.page.getByRole('heading', { level: 2, name: /miembros activos/i })).toBeVisible();
+});
+
+Then('each member should show their role badge', async function () {
+  // Check that at least one member has a role badge
+  await expect(this.page.locator('[data-testid^="member-role-"]')).toBeVisible();
+});
+
+Then('each member should show their status badge', async function () {
+  // Check that at least one member has a status badge
+  await expect(this.page.locator('[data-testid^="member-status-"]')).toBeVisible();
+});
+
+Then('the member should show the {string} role badge', async function (role: string) {
+  await expect(this.page.getByTestId(`member-role-${this.testMemberUsername}`)).toHaveText(role);
+});
+
+Then('the member should no longer be in the active members list', async function () {
+  await expect(this.page.getByTestId(`member-role-${this.testMemberUsername}`)).not.toBeVisible({ timeout: 10_000 });
+});
+
+Then('I should see an error message', async function () {
+  // Check for error toast or inline error
+  await expect(this.page.getByRole('alert')).toBeVisible({ timeout: 5_000 });
+});
+
+Then('they should not see member action controls', async function () {
+  // Regular member should not see "Cambiar rol" or "Expulsar" buttons
+  await expect(this.page.getByRole('button', { name: /cambiar rol/i })).not.toBeVisible();
+  await expect(this.page.getByRole('button', { name: /expulsar/i })).not.toBeVisible();
+});
+
+When('the regular member opens the group detail page', async function () {
+  await signInAs(this.page, this.regularMemberUsername!);
+  await this.page.goto(`${WEB_BASE_URL}/groups/${this.groupId}`);
+});

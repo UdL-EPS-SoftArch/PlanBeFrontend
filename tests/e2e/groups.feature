@@ -80,3 +80,38 @@ Feature: Grupos
     When I submit the group form without a name
     Then I should see the validation error "El nombre es obligatorio"
 
+  Scenario: El detalle del grupo lista los miembros activos con sus roles y estados
+    Given I have created a group
+    And I have added active members to the group
+    When I open the group detail page
+    Then I should see the active members list
+    And each member should show their role badge
+    And each member should show their status badge
+
+  Scenario: El OWNER puede cambiar el rol de un miembro
+    Given I have created a group
+    And I have added an active member to the group
+    When I open the group detail page
+    And I change the member role to "ADMIN"
+    Then the member should show the "ADMIN" role badge
+
+  Scenario: El OWNER puede expulsar a un miembro
+    Given I have created a group
+    And I have added an active member to the group
+    When I open the group detail page
+    And I expel the member
+    Then the member should no longer be in the active members list
+
+  Scenario: El OWNER no puede quitarse su propio rol sin transferir la propiedad
+    Given I have created a group
+    When I open the group detail page
+    And I try to change my own role from "OWNER" to "ADMIN"
+    Then I should see an error message
+
+  Scenario: Las acciones de miembro solo son visibles para OWNER y ADMIN
+    Given I have created a group
+    And I have added an active member to the group
+    And another user is a regular member of the group
+    When the regular member opens the group detail page
+    Then they should not see member action controls
+

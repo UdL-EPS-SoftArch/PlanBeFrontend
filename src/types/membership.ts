@@ -27,3 +27,17 @@ export function isActiveMembership(status: MembershipStatus | undefined): boolea
 export function managesGroup(membership: Pick<MembershipEntity, "role" | "status">): boolean {
     return isActiveMembership(membership.status) && (membership.role === "OWNER" || membership.role === "ADMIN");
 }
+
+/** Role hierarchy: OWNER > ADMIN > MEMBER */
+export function getRoleHierarchy(role: GroupRole): number {
+    switch (role) {
+        case "OWNER":
+            return 3;
+        case "ADMIN":
+            return 2;
+        case "MEMBER":
+            return 1;
+        default:
+            return 0;
+    }
+}
