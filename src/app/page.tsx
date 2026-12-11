@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CalendarSearch } from "lucide-react";
 import { MeetupService } from "@/api/meetupApi";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { getErrorMessage } from "@/lib/errors";
 import { MeetupCard } from "@/components/meetups/MeetupCard";
 import { CardGridSkeleton } from "@/components/common/LoadingState";

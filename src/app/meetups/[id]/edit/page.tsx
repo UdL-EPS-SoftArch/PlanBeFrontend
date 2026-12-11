@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CategoryService } from "@/api/categoryApi";
+import { GroupService } from "@/api/groupApi";
 import { InterestService } from "@/api/interestApi";
 import { MeetupDetailService } from "@/api/meetupDetailApi";
 import { ErrorState } from "@/components/common/ErrorState";
@@ -9,14 +10,15 @@ import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { MeetupForm, type MeetupCatalogOption, type MeetupFormValues } from "@/components/meetups/MeetupForm";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { getErrorMessage, HalError } from "@/lib/errors";
 import { requireUser } from "@/lib/session";
 import { toDateTimeLocal } from "@/lib/validation";
 import { CATEGORY_IDS, categoryLabel } from "@/types/category";
+import { groupId } from "@/types/group";
 import { catalogId } from "@/types/meetup";
 import type { MeetupDetailData } from "@/types/meetupDetail";
-import type { UserEntity } from "@/types/user";
+import { userIdOf, type UserEntity } from "@/types/user";
 
 export const metadata: Metadata = { title: "Editar quedada" };
 
@@ -120,13 +122,25 @@ export default async function EditMeetupPage({ params }: { params: Promise<{ id:
     }
 
     const auth = serverAuthProvider;
-    const [categories, interests] = await Promise.all([
+    const [categories, interests, groups] = await Promise.all([
         new CategoryService(auth).getCategories().catch(() => []),
         new InterestService(auth).getInterestOptions().catch(() => []),
+        new GroupService(auth).findByOwnedBy(userIdOf(user)).catch(() => []),
     ]);
     const categoryOptions: MeetupCatalogOption[] = categories.length > 0
         ? categories.map(category => ({ id: category.id, label: categoryLabel(category.id) ?? category.id }))
         : fallbackCategories();
+
+    const groupOptions: MeetupCatalogOption[] = groups.map(group => ({ id: String(groupId(group)), label: group.name }));
+
+    // Ensure the current group (if any) is selectable even if it is not owned/administered by the viewer.
+    const currentGroupId = String(state.data.meetup.group ?? "");
+    if (state.data.meetup.group && !groupOptions.some(g => g.id === currentGroupId)) {
+        const currentGroup = state.data.group ?? undefined;
+        if (currentGroup?.name) {
+            groupOptions.push({ id: currentGroupId, label: currentGroup.name });
+        }
+    }
 
     return (
         <PageContainer width="default">
@@ -141,6 +155,7 @@ export default async function EditMeetupPage({ params }: { params: Promise<{ id:
                 organizerUri={organizerUri(state.data, user.username)}
                 categories={categoryOptions}
                 interests={interests}
+                groups={groupOptions}
                 submitLabel="Guardar cambios"
             />
         </PageContainer>

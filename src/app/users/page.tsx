@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {UsersService} from "@/api/userApi";
-import {serverAuthProvider} from "@/lib/authProvider";
+import {serverAuthProvider} from "@/lib/serverAuthProvider";
 
 export default async function UsersPage() {
     const service = new UsersService(serverAuthProvider)

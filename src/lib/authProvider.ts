@@ -1,14 +1,5 @@
-
 export type AuthProvider = {
     getAuth(): Promise<string | null>;
-};
-
-export const serverAuthProvider: AuthProvider = {
-    async getAuth() {
-        const { cookies } = await import("next/headers");
-        const cookieStore = await cookies();
-        return cookieStore.get("MYAPP_AUTH")?.value ?? null;
-    },
 };
 
 export function clientAuthProvider(): AuthProvider {

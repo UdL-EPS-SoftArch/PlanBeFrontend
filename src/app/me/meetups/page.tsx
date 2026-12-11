@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { MeetupCard } from "@/components/meetups/MeetupCard";
 import { ParticipationCard } from "@/components/participation/ParticipationCard";
 import { getErrorMessage } from "@/lib/errors";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { meetupId, type Meetup } from "@/types/meetup";
