@@ -1,6 +1,9 @@
 "use client";
 
-import type { FieldErrors, Path, UseFormRegister } from "react-hook-form";
+import { useState } from "react";
+import type { FieldErrors, Path, UseFormRegister, UseFormSetValue } from "react-hook-form";
+import { LocateFixed } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { LocationFormValues } from "@/types/location";
@@ -8,6 +11,7 @@ import type { LocationFormValues } from "@/types/location";
 type Props<T extends LocationFormValues> = {
     register: UseFormRegister<T>;
     errors?: FieldErrors<T>;
+    setValue?: UseFormSetValue<T>;
 };
 
 function FieldMessage({ message }: { message?: string }) {
@@ -15,11 +19,46 @@ function FieldMessage({ message }: { message?: string }) {
     return <p role="alert" className="mt-1 text-sm text-destructive">{message}</p>;
 }
 
-export function LocationFields<T extends LocationFormValues>({ register, errors }: Props<T>) {
+export function LocationFields<T extends LocationFormValues>({ register, errors, setValue }: Props<T>) {
     const field = (name: keyof LocationFormValues) => name as Path<T>;
     const message = (name: keyof LocationFormValues) => (errors?.[name]?.message as string | undefined);
+    const [geoMessage, setGeoMessage] = useState<string | null>(null);
+    const [geoLoading, setGeoLoading] = useState(false);
+
+    function useMyLocation() {
+        if (!setValue) return;
+        if (!("geolocation" in navigator)) {
+            setGeoMessage("Tu navegador no soporta geolocalización.");
+            return;
+        }
+        setGeoLoading(true);
+        setGeoMessage(null);
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                setValue(field("latitude"), String(position.coords.latitude) as never, { shouldDirty: true, shouldValidate: true });
+                setValue(field("longitude"), String(position.coords.longitude) as never, { shouldDirty: true, shouldValidate: true });
+                setGeoLoading(false);
+            },
+            (error) => {
+                if (error.code === error.PERMISSION_DENIED) {
+                    setGeoMessage("No se ha podido obtener la ubicación: permiso denegado.");
+                } else {
+                    setGeoMessage("No se ha podido obtener tu ubicación.");
+                }
+                setGeoLoading(false);
+            },
+            { enableHighAccuracy: true, timeout: 10000 },
+        );
+    }
     return (
         <>
+            <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
+                <Button type="button" variant="outline" onClick={useMyLocation} disabled={!setValue || geoLoading}>
+                    <LocateFixed className="size-4" aria-hidden="true" />
+                    {geoLoading ? "Obteniendo ubicación…" : "Usar mi ubicación"}
+                </Button>
+                {geoMessage && <p role="status" className="text-sm text-ink-soft">{geoMessage}</p>}
+            </div>
             <div>
                 <Label htmlFor="locationName">Nombre del lugar</Label>
                 <Input id="locationName" aria-invalid={!!errors?.locationName} {...register(field("locationName"))} />

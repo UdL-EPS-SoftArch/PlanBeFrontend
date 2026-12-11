@@ -1,5 +1,6 @@
 import { MapPin } from "lucide-react";
 import { hasLocationCoordinates, locationLabel, locationMapsUrl, type LocationEntity } from "@/types/location";
+import { LocationMap } from "@/components/locations/LocationMap";
 
 export function LocationDisplay({ location }: { location: LocationEntity | undefined }) {
     const label = locationLabel(location);
@@ -11,7 +12,7 @@ export function LocationDisplay({ location }: { location: LocationEntity | undef
     if (!label && !coordinates) return <span>—</span>;
 
     return (
-        <span className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
             {label && <span>{label}</span>}
             {coordinates && mapsUrl && (
                 <a
@@ -24,6 +25,7 @@ export function LocationDisplay({ location }: { location: LocationEntity | undef
                     Ver en mapa ({coordinates})
                 </a>
             )}
-        </span>
+            <LocationMap location={location} className="mt-1 h-56 w-full overflow-hidden rounded-lg border" />
+        </div>
     );
 }
