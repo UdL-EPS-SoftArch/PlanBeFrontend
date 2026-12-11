@@ -14,7 +14,7 @@ export const NAV_LINKS: NavLink[] = [
     { href: "/groups", label: "Grupos" },
     { href: "/me/meetups", label: "Mis quedadas", roles: ["ROLE_USER", "ROLE_ADMIN"] },
     { href: "/me/invitations", label: "Invitaciones", roles: ["ROLE_USER", "ROLE_ADMIN"] },
-    { href: "/admin", label: "Administración", roles: ["ROLE_ADMIN"] },
+    { href: "/admin/reports", label: "Moderación", roles: ["ROLE_ADMIN"] },
 ];
 
 /** `/login?next=…` for a protected route. */
