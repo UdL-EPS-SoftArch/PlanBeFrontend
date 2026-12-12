@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { UnblockButton } from "@/components/users/UnblockButton";
 import { Button } from "@/components/ui/button";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { getErrorMessage } from "@/lib/errors";
 import { requireUser } from "@/lib/session";
 import type { BlockView } from "@/types/block";
