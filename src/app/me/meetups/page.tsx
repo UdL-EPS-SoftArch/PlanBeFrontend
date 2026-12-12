@@ -9,8 +9,9 @@ import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { MeetupCard } from "@/components/meetups/MeetupCard";
+import { ParticipationCard } from "@/components/participation/ParticipationCard";
 import { getErrorMessage } from "@/lib/errors";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { meetupId, type Meetup } from "@/types/meetup";
@@ -138,11 +139,7 @@ export default async function MyMeetupsPage({ searchParams }: { searchParams: Pr
                             ))
                             : participations.map((item, index) => (
                                 <li key={`${relationId(item.participation) ?? index}-${meetupId(item.meetup) ?? index}`}>
-                                    <MeetupCard
-                                        meetup={item.meetup}
-                                        context="participant"
-                                        participationStatus={item.participation.status}
-                                    />
+                                    <ParticipationCard item={item} />
                                 </li>
                             ))}
                     </ul>

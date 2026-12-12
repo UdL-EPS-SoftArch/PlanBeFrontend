@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
 import { CardGridSkeleton } from "@/components/common/LoadingState";
 import { Button } from "@/components/ui/button";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { meetupId } from "@/types/meetup";
 import type { MissingProfileField, RecommendationsResult } from "@/types/recommendation";
 import type { User } from "@/types/user";

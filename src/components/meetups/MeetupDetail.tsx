@@ -16,6 +16,8 @@ import {
     Users,
 } from "lucide-react";
 import { CommentSection, type CommentViewer } from "@/components/comments/CommentSection";
+import { MeetupReviews } from "@/components/reviews/MeetupReviews";
+import { ReportDialog } from "@/components/moderation/ReportDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageContainer } from "@/components/common/PageContainer";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +32,8 @@ import type { MeetupDetailData } from "@/types/meetupDetail";
 import { userLabel } from "@/types/user";
 import { MeetupActions } from "./MeetupActions";
 import { MeetupStatusBadge } from "./MeetupCard";
+import { ParticipationStatusBadge } from "@/components/participation/ParticipationBadge";
+import { LocationDisplay } from "@/components/locations/LocationDisplay";
 
 const TIME_ZONE = "Europe/Madrid";
 
@@ -150,10 +154,6 @@ export function MeetupDetail({
     const percent = capacity > 0 ? Math.min(100, Math.round((occupied / capacity) * 100)) : 0;
     const meetupId = meetup.id !== undefined ? String(meetup.id) : String(meetup.uri?.split("/").filter(Boolean).pop() ?? "");
     const location = meetup.location;
-    const place = [location?.name, location?.address, location?.city].filter(Boolean).join(" · ");
-    const coordinates = location?.latitude !== undefined && location?.longitude !== undefined
-        ? `(${location.latitude}, ${location.longitude})`
-        : undefined;
     const when = `${formatDate(meetup.startDate)} · ${formatTime(meetup.startDate)}`
         + (meetup.endDate ? ` – ${formatTime(meetup.endDate)}` : "");
 
@@ -185,12 +185,17 @@ export function MeetupDetail({
                                 {recurrence}
                             </Badge>
                             {isFull && <Badge variant="warning">Completa</Badge>}
-                            {participation?.status === "WAITING" && <Badge variant="accent">En lista de espera</Badge>}
+                            {participation?.status === "WAITING" && <ParticipationStatusBadge status="WAITING" />}
                         </div>
                         <h1 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl">{meetup.title}</h1>
                         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-soft">
                             {meetup.description || "Esta quedada aún no tiene descripción."}
                         </p>
+                        {commentViewer && organizer?.username !== commentViewer.username && (
+                            <div className="mt-3">
+                                <ReportDialog targetUri={`/meetups/${meetupId}`} targetLabel="esta quedada" />
+                            </div>
+                        )}
                     </header>
 
                     <section aria-label="Información de la quedada" className="rounded-xl border bg-card p-5">
@@ -206,7 +211,7 @@ export function MeetupDetail({
                                     : "—"}
                             />
                             <DetailItem icon={<Users />} label="Grupo" value={group?.name ?? "Sin grupo"} />
-                            <DetailItem icon={<MapPin />} label="Ubicación" value={place ? <>{place}{coordinates && <span className="block text-sm font-normal text-ink-soft">{coordinates}</span>}</> : "—"} />
+                            <DetailItem icon={<MapPin />} label="Ubicación" value={<LocationDisplay location={location} />} />
                             <DetailItem icon={<Euro />} label="Precio" value={formatPrice(meetup.price)} testId="meetup-price" />
                             <DetailItem icon={<Eye />} label="Visibilidad" value={VISIBILITY_LABELS[meetup.visibility ?? "PUBLIC"] ?? meetup.visibility ?? "—"} />
                             <DetailItem icon={<Users />} label="Aforo" value={`${capacity} ${capacity === 1 ? "plaza" : "plazas"}`} />
@@ -268,14 +273,19 @@ export function MeetupDetail({
                         canComment={permissions.canComment}
                         viewer={commentViewer}
                     />
-                    <Placeholder
-                        id="valoraciones"
-                        title="Valoraciones"
-                        description={permissions.canRate
-                            ? "Podrás valorar la quedada cuando la sección de valoraciones esté disponible."
-                            : "Las valoraciones se abrirán para quienes hayan participado con plaza confirmada."}
-                        icon={<Star />}
-                    />
+                    <section id="valoraciones" aria-label="Valoraciones" className="scroll-mt-8 rounded-xl border bg-card p-5">
+                        <div className="mb-4 flex items-center gap-2">
+                            <Star className="size-5 text-ink-soft" aria-hidden="true" />
+                            <h2 className="font-display text-xl font-semibold">Valoraciones</h2>
+                        </div>
+                        <MeetupReviews
+                            meetupId={meetupId}
+                            initialReview={data.myReview}
+                            canRate={permissions.canRate}
+                            isFinished={meetup.status === "FINISHED"}
+                            viewerUsername={commentViewer?.username}
+                        />
+                    </section>
                     <Placeholder
                         id="chat"
                         title="Chat"
@@ -306,7 +316,11 @@ export function MeetupDetail({
                         meetupId={meetupId}
                         permissions={permissions}
                         participationId={participation?.id}
+                        participationStatus={participation?.status}
                         joinEligibility={eligibility}
+                        isFull={isFull}
+                        visibility={meetup.visibility}
+                        organizerUsername={organizer?.username}
                     />
                 </aside>
             </div>

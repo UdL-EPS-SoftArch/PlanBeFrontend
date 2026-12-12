@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, LogOut, Plus, UserRound } from "lucide-react";
+import { Ban, Bell, ChevronDown, LogOut, Mail, Plus, UserRound } from "lucide-react";
 import { useAuth } from "@/app/components/authentication";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,6 +14,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/common/UserAvatar";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { userLabel } from "@/types/user";
 
 /** Session area of the navbar: account menu when signed in, Entrar / Crear cuenta otherwise. */
@@ -44,6 +45,7 @@ export default function Loginbar() {
             <Button asChild className="hidden lg:inline-flex">
                 <Link href="/meetups/new"><Plus aria-hidden="true" />Crear quedada</Link>
             </Button>
+            <NotificationBell />
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <button
@@ -64,6 +66,15 @@ export default function Loginbar() {
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
                         <Link href={`/users/${user.username}`}><UserRound aria-hidden="true" />Mi perfil</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                        <Link href="/me/notifications"><Bell aria-hidden="true" />Notificaciones</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                        <Link href="/me/invitations"><Mail aria-hidden="true" />Invitaciones</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                        <Link href="/me/blocks"><Ban aria-hidden="true" />Usuarios bloqueados</Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild className="lg:hidden">
                         <Link href="/meetups/new"><Plus aria-hidden="true" />Crear quedada</Link>

@@ -1,4 +1,4 @@
-import type { Resource } from "halfred";
+﻿import type { Resource } from "halfred";
 import { getEmbedded, getHal, withQuery } from "./halClient";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { GroupEntity } from "@/types/group";
@@ -19,6 +19,7 @@ import type { ParticipationEntity } from "@/types/participation";
 import { isActiveParticipation } from "@/types/participation";
 import { hasRole, type UserEntity } from "@/types/user";
 import { statusAllowsComments } from "@/types/comment";
+import type { ReviewEntity } from "@/types/review";
 
 type GroupMemberView = {
     username?: string;
@@ -62,13 +63,14 @@ export class MeetupDetailService {
         const meetup = plain<MeetupEntity>(resource);
         const meetupId = String(meetup.id ?? lastSegment(meetup.uri) ?? id);
 
-        const [organizer, group, tags, participation, activeParticipations, previousOccurrence] = await Promise.all([
+        const [organizer, group, tags, participation, activeParticipations, previousOccurrence, myReview] = await Promise.all([
             this.loadOrganizer(resource),
             this.loadGroup(resource, meetup),
             this.loadTags(resource),
             this.loadMyParticipation(meetupId, user.username),
             this.loadActiveParticipations(meetupId),
             this.loadPreviousOccurrence(resource, meetup),
+            this.loadMyReview(meetupId, user.username),
         ]);
 
         const groupId = group?.id ?? numericId(meetup.group);
@@ -91,6 +93,7 @@ export class MeetupDetailService {
                 status: participation.status,
             } as MyParticipation : undefined,
             previousOccurrence,
+            myReview,
             occupied,
             free,
             isFull: meetup.status === "FULL" || (capacity > 0 && free === 0),
@@ -194,6 +197,24 @@ export class MeetupDetailService {
             return found?.status ? found : undefined;
         } catch {
             // Spring Data REST answers 404 when the Optional is empty.
+            return undefined;
+        }
+    }
+
+    private async loadMyReview(meetupId: string, username: string): Promise<ReviewEntity | undefined> {
+        try {
+            const path = withQuery("/reviews/search/findByReviewerIdAndMeetupId", {
+                reviewerId: username,
+                meetupId,
+            });
+            const resource = await getHal(path, this.authProvider);
+            const embedded = getEmbedded<ReviewEntity>(resource, "reviews");
+            const found = embedded[0] ?? plain<ReviewEntity & Resource>(resource);
+            if (found && (found.rating !== undefined || found.id !== undefined || found.uri)) {
+                return plain<ReviewEntity>(found);
+            }
+            return undefined;
+        } catch {
             return undefined;
         }
     }

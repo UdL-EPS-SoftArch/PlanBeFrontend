@@ -79,6 +79,12 @@ export class MeetupService {
         return this.readMeetups(await getHal(path, this.authProvider));
     }
 
+    /** `GET /meetups/search/findByGroupAndVisibility?group=...` (id sent as text). */
+    async findByGroupId(group: string | number): Promise<Meetup[]> {
+        const path = withQuery("/meetups/search/findByGroupAndVisibility", { group: `/groups/${group}` });
+        return this.readMeetups(await getHal(path, this.authProvider));
+    }
+
     /**
      * `GET /meetups/search/recommended` (RF-9): PUBLIC and OPEN upcoming meetups in the user's city
      * that match one of their interests, soonest first. The backend selects by the authenticated

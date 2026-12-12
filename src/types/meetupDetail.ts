@@ -1,6 +1,7 @@
-import type { GroupEntity } from "@/types/group";
+﻿import type { GroupEntity } from "@/types/group";
 import type { MeetupEntity } from "@/types/meetup";
 import type { ParticipationStatus } from "@/types/participation";
+import type { ReviewEntity } from "@/types/review";
 
 /** Plain, serializable data passed from the Server Component to `MeetupActions`. */
 export type MeetupSummary = {
@@ -52,6 +53,8 @@ export type MeetupDetailData = {
     tags: InterestSummary[];
     participation?: MyParticipation;
     previousOccurrence?: PreviousOccurrenceSummary;
+    /** Current user's own review for this meetup, when it exists. */
+    myReview?: ReviewEntity;
     occupied: number;
     free: number;
     isFull: boolean;

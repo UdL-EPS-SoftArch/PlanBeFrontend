@@ -1,10 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { UsersService } from "@/api/userApi";
 import { InterestService } from "@/api/interestApi";
+import { ReviewService } from "@/api/reviewApi";
+import { RatingSummary } from "@/components/reviews/RatingSummary";
+import type { AverageRating } from "@/types/review";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { User, UserFormData, hasRole } from "@/types/user";
 import { Interest } from "@/types/interest";
@@ -15,6 +18,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, CheckCircle } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import { BlockButton } from "@/components/users/BlockButton";
+import { ReportDialog } from "@/components/moderation/ReportDialog";
 
 export default function UserDetailPage() {
     return (
@@ -39,6 +44,7 @@ function UserDetail() {
     const [ageError, setAgeError] = useState<string | null>(null);
     const [availableInterests, setAvailableInterests] = useState<Interest[]>([]);
     const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
+    const [averageRating, setAverageRating] = useState<AverageRating | null>(null);
 
     const { register, handleSubmit, reset, formState: { errors }, watch } = useForm<UserFormData>({
         defaultValues: {
@@ -85,9 +91,11 @@ function UserDetail() {
         }
     }, [currentAge]);
 
-    const authProvider = clientAuthProvider();
-    const usersService = new UsersService(authProvider);
-    const interestService = new InterestService(authProvider);
+    // Stable instances: they are effect dependencies, and new ones on every render re-ran the
+    // loading effect forever (an endless stream of requests to the backend).
+    const usersService = useMemo(() => new UsersService(clientAuthProvider()), []);
+    const interestService = useMemo(() => new InterestService(clientAuthProvider()), []);
+    const reviewService = useMemo(() => new ReviewService(clientAuthProvider()), []);
 
     useEffect(() => {
         let active = true;
@@ -139,12 +147,23 @@ function UserDetail() {
             }
         };
 
+
+        const loadRating = async () => {
+            try {
+                const avg = await reviewService.getAverageByOrganizer(userId);
+                if (active) setAverageRating(avg);
+            } catch (err) {
+                console.error('Error loading organizer rating:', err);
+                if (active) setAverageRating({ averageRating: null, reviewCount: 0 });
+            }
+        };
         loadUser();
+        loadRating();
         loadInterests();
         checkCurrentUser();
 
         return () => { active = false; };
-    }, [userId, usersService, interestService, reset]);
+    }, [userId, usersService, interestService, reviewService, reset]);
 
     // Show success message if updated param is present
     useEffect(() => {
@@ -284,6 +303,14 @@ function UserDetail() {
                             <p className="text-gray-600 dark:text-gray-400">@{user.username}</p>
                         </div>
 
+                        {/* Moderation (RF-11): only on other users' profiles */}
+                        {currentUser && currentUser.username !== user.username && (
+                            <div data-testid="profile-moderation" className="flex flex-wrap items-center gap-2">
+                                <BlockButton targetUsername={user.username} viewerUsername={currentUser.username} />
+                                <ReportDialog targetUri={`/users/${user.username}`} targetLabel="a este usuario" />
+                            </div>
+                        )}
+
                         {/* Email */}
                         {user.email && (
                             <div>
@@ -330,6 +357,12 @@ function UserDetail() {
                         )}
 
                         {/* Interests as Badges */}
+
+                        {/* Organizer rating */}
+                        <div className="border-t pt-6">
+                            <h2 className="text-lg font-semibold mb-3">Valoraciones como organizador</h2>
+                            <RatingSummary average={averageRating} />
+                        </div>
                         {user.interests && user.interests.length > 0 && (
                             <div>
                                 <p className="text-gray-700 dark:text-gray-300 font-semibold mb-2">Intereses:</p>

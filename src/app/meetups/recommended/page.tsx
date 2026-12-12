@@ -5,7 +5,7 @@ import { RecommendationService } from "@/api/recommendationApi";
 import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
 import { RecommendedMeetupsList } from "@/components/meetups/RecommendedMeetups";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { requireUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Recomendadas para ti" };

@@ -4,11 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { MeetupService } from "@/api/meetupApi";
+import { GroupService } from "@/api/groupApi";
 import { ErrorState } from "@/components/common/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { getErrorMessage } from "@/lib/errors";
@@ -33,6 +35,7 @@ import {
     type TargetGender,
     type Visibility,
 } from "@/types/meetup";
+import { LocationFields } from "@/components/locations/LocationFields";
 
 export type MeetupCatalogOption = { id: string; label: string };
 export type MeetupFormMode = "create" | "edit";
@@ -117,6 +120,7 @@ export function MeetupForm({
     categories,
     interests,
     organizerUri,
+    groups = [],
     mode = "create",
     editingId,
     initial,
@@ -125,6 +129,8 @@ export function MeetupForm({
     categories: MeetupCatalogOption[];
     interests: InterestOption[];
     organizerUri: string;
+    /** Groups the viewer owns or administers, for GROUP-visibility meetups. */
+    groups?: MeetupCatalogOption[];
     mode?: MeetupFormMode;
     editingId?: string;
     /** Plain values of the persisted meetup when editing. */
@@ -161,13 +167,16 @@ export function MeetupForm({
         register,
         handleSubmit,
         setError,
+        setValue,
         watch,
+        setValue,
         formState: { errors, isSubmitting },
     } = useForm<MeetupFormValues>({ defaultValues: { ...baseDefaults, ...initial } });
 
     // eslint-disable-next-line react-hooks/incompatible-library
     const visibility = watch("visibility");
     const recurrence = watch("recurrence");
+    const group = watch("group");
 
     const onSubmit: SubmitHandler<MeetupFormValues> = async (values) => {
         setFormError(null);
@@ -298,38 +307,33 @@ export function MeetupForm({
                 </div>
                 {visibility === "GROUP" && (
                     <div className="sm:col-span-2">
-                        <Label htmlFor="group">Grupo (URI o identificador)</Label>
-                        <Input id="group" placeholder="/groups/1" aria-invalid={!!errors.group} {...register("group", {
-                            validate: value => visibility !== "GROUP" || !!value?.trim() || "Indica el grupo al que pertenece.",
-                        })} />
+                        <Label htmlFor="group">Grupo</Label>
+                        <Select onValueChange={(v) => setValue("group", v)} defaultValue={group ?? ""} aria-invalid={!!errors.group}>
+                            <SelectTrigger className={SELECT_CLASS} aria-invalid={!!errors.group}>
+                                <SelectValue placeholder="Selecciona un grupo" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectLabel>Tus grupos</SelectLabel>
+                                {groups.length === 0 ? (
+                                    <SelectItem disabled value="">
+                                    No eres propietario ni admin de ningún grupo
+                                </SelectItem>
+                                ) : (
+                                    groups.map((option) => (
+                                        <SelectItem key={option.id} value={option.id}>
+                                            {option.label}
+                                        </SelectItem>
+                                    ))
+                                )}
+                            </SelectContent>
+                        </Select>
                         <FieldMessage message={errors.group?.message} />
                     </div>
                 )}
             </Section>
 
             <Section title="Ubicación">
-                <div>
-                    <Label htmlFor="locationName">Nombre del lugar</Label>
-                    <Input id="locationName" {...register("locationName")} />
-                </div>
-                <div>
-                    <Label htmlFor="locationCity">Ciudad</Label>
-                    <Input id="locationCity" {...register("locationCity")} />
-                </div>
-                <div className="sm:col-span-2">
-                    <Label htmlFor="locationAddress">Dirección</Label>
-                    <Input id="locationAddress" {...register("locationAddress")} />
-                </div>
-                <div>
-                    <Label htmlFor="latitude">Latitud</Label>
-                    <Input id="latitude" type="number" step="any" {...register("latitude")} />
-                    <FieldMessage message={errors.latitude?.message} />
-                </div>
-                <div>
-                    <Label htmlFor="longitude">Longitud</Label>
-                    <Input id="longitude" type="number" step="any" {...register("longitude")} />
-                    <FieldMessage message={errors.longitude?.message} />
-                </div>
+                <LocationFields register={register} errors={errors} setValue={setValue} />
             </Section>
 
             <Section title="Público y etiquetas">

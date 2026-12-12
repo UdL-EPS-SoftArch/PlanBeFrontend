@@ -7,7 +7,20 @@ import type { HalPage, PageInfo, QueryParams } from "@/types/hal";
  * Services in `src/api/*Api.ts` use these helpers; components never call `fetch` directly.
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL || "http://127.0.0.1:8080";
+/** API base URL, resolved differently for client (browser) vs server (SSR). */
+const API_BASE_URL = (() => {
+    if (typeof window !== "undefined") {
+        // Browser: must reach the backend via the host's localhost.
+        // host.docker.internal only resolves inside Docker containers,
+        // not from browsers. When running in Docker, replace it with localhost
+        // so the browser can reach the mapped host port.
+        let url = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+        url = url.replace(/host\.docker\.internal/g, "localhost");
+        return url;
+    }
+    // Server: inside Docker, host.docker.internal reaches the host machine.
+    return process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8080";
+})();
 
 type AuthLike = { getAuth: () => Promise<string | null> };
 
@@ -64,11 +77,11 @@ async function parseHal(res: Response): Promise<Resource | null> {
 }
 
 export function mergeHal<T>(obj: Resource): (T & Resource) {
-    return Object.assign(obj, halfred.parse(obj)) as T & Resource;
+    return obj as T & Resource;
 }
 
 export function mergeHalArray<T>(objs: Resource[]): (T & Resource)[] {
-    return objs.map(o => Object.assign(o, halfred.parse(o)) as T & Resource);
+    return objs as (T & Resource)[];
 }
 
 export async function getHal(path: string, authProvider: AuthLike): Promise<Resource> {

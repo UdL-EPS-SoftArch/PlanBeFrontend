@@ -20,9 +20,10 @@ import {
 import { MeetupCard } from "@/components/meetups/MeetupCard";
 import { MeetupFilters } from "@/components/meetups/MeetupFilters";
 import { getErrorMessage } from "@/lib/errors";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { catalogId, meetupId, type Meetup } from "@/types/meetup";
 import { sameInterestRef } from "@/types/interest";
+import { formatLocationCity } from "@/types/location";
 
 const PAGE_SIZE = 9;
 
@@ -94,9 +95,10 @@ async function loadResults(filters: Filters): Promise<Results> {
     else if (startDate) source = await service.searchByStartDate(startDate);
     else source = await service.getAllMeetups();
 
+    const cityFilter = formatLocationCity(filters.city)?.toLowerCase();
     const filtered = source.filter(meetup =>
         (!filters.category || catalogId(meetup.category) === filters.category)
-        && (!filters.city || meetup.location?.city?.toLowerCase() === filters.city.toLowerCase())
+        && (!cityFilter || formatLocationCity(meetup.location?.city)?.toLowerCase() === cityFilter)
         && (!startDate || new Date(meetup.startDate).getTime() > startDate.getTime())
         && (!filters.interest || meetup.tags?.some(tag => sameInterestRef(tag, filters.interest)))
     );
