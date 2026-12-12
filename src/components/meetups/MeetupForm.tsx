@@ -35,6 +35,7 @@ import {
     type TargetGender,
     type Visibility,
 } from "@/types/meetup";
+import { LocationFields } from "@/components/locations/LocationFields";
 
 export type MeetupCatalogOption = { id: string; label: string };
 export type MeetupFormMode = "create" | "edit";
@@ -168,6 +169,7 @@ export function MeetupForm({
         setError,
         setValue,
         watch,
+        setValue,
         formState: { errors, isSubmitting },
     } = useForm<MeetupFormValues>({ defaultValues: { ...baseDefaults, ...initial } });
 
@@ -331,28 +333,7 @@ export function MeetupForm({
             </Section>
 
             <Section title="Ubicación">
-                <div>
-                    <Label htmlFor="locationName">Nombre del lugar</Label>
-                    <Input id="locationName" {...register("locationName")} />
-                </div>
-                <div>
-                    <Label htmlFor="locationCity">Ciudad</Label>
-                    <Input id="locationCity" {...register("locationCity")} />
-                </div>
-                <div className="sm:col-span-2">
-                    <Label htmlFor="locationAddress">Dirección</Label>
-                    <Input id="locationAddress" {...register("locationAddress")} />
-                </div>
-                <div>
-                    <Label htmlFor="latitude">Latitud</Label>
-                    <Input id="latitude" type="number" step="any" {...register("latitude")} />
-                    <FieldMessage message={errors.latitude?.message} />
-                </div>
-                <div>
-                    <Label htmlFor="longitude">Longitud</Label>
-                    <Input id="longitude" type="number" step="any" {...register("longitude")} />
-                    <FieldMessage message={errors.longitude?.message} />
-                </div>
+                <LocationFields register={register} errors={errors} setValue={setValue} />
             </Section>
 
             <Section title="Público y etiquetas">

@@ -33,6 +33,7 @@ import { userLabel } from "@/types/user";
 import { MeetupActions } from "./MeetupActions";
 import { MeetupStatusBadge } from "./MeetupCard";
 import { ParticipationStatusBadge } from "@/components/participation/ParticipationBadge";
+import { LocationDisplay } from "@/components/locations/LocationDisplay";
 
 const TIME_ZONE = "Europe/Madrid";
 
@@ -153,10 +154,6 @@ export function MeetupDetail({
     const percent = capacity > 0 ? Math.min(100, Math.round((occupied / capacity) * 100)) : 0;
     const meetupId = meetup.id !== undefined ? String(meetup.id) : String(meetup.uri?.split("/").filter(Boolean).pop() ?? "");
     const location = meetup.location;
-    const place = [location?.name, location?.address, location?.city].filter(Boolean).join(" · ");
-    const coordinates = location?.latitude !== undefined && location?.longitude !== undefined
-        ? `(${location.latitude}, ${location.longitude})`
-        : undefined;
     const when = `${formatDate(meetup.startDate)} · ${formatTime(meetup.startDate)}`
         + (meetup.endDate ? ` – ${formatTime(meetup.endDate)}` : "");
 
@@ -214,7 +211,7 @@ export function MeetupDetail({
                                     : "—"}
                             />
                             <DetailItem icon={<Users />} label="Grupo" value={group?.name ?? "Sin grupo"} />
-                            <DetailItem icon={<MapPin />} label="Ubicación" value={place ? <>{place}{coordinates && <span className="block text-sm font-normal text-ink-soft">{coordinates}</span>}</> : "—"} />
+                            <DetailItem icon={<MapPin />} label="Ubicación" value={<LocationDisplay location={location} />} />
                             <DetailItem icon={<Euro />} label="Precio" value={formatPrice(meetup.price)} testId="meetup-price" />
                             <DetailItem icon={<Eye />} label="Visibilidad" value={VISIBILITY_LABELS[meetup.visibility ?? "PUBLIC"] ?? meetup.visibility ?? "—"} />
                             <DetailItem icon={<Users />} label="Aforo" value={`${capacity} ${capacity === 1 ? "plaza" : "plazas"}`} />
