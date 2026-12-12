@@ -8,7 +8,7 @@ import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ReportTable } from "@/components/moderation/ReportTable";
 import { Button } from "@/components/ui/button";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { getErrorMessage } from "@/lib/errors";
 import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
