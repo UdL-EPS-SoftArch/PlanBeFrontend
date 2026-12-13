@@ -76,6 +76,7 @@ When('I clear the bio field', async function () {
 
 When('I submit the profile form', async function () {
   await this.page.click('[data-testid="submit-profile"]');
+  await expect(this.page.locator('[data-testid="success-message"]')).toBeVisible({ timeout: 10_000 });
   await this.page.waitForURL(`**/users/${USERNAME}`, { timeout: 15_000 });
 });
 

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GroupService } from "@/api/groupApi";
 import { MembershipService } from "@/api/membershipApi";
@@ -24,6 +23,7 @@ import { Users } from "lucide-react";
 import { GroupActions } from "@/components/groups/GroupActions";
 import { MemberList } from "@/components/groups/MemberList";
 import { JoinGroupButton } from "@/components/groups/JoinGroupButton";
+import { LeaveGroupButton } from "@/components/groups/LeaveGroupButton";
 import { MeetupCard } from "@/components/meetups/MeetupCard";
 import { EmptyState } from "@/components/common/EmptyState";
 
@@ -107,9 +107,7 @@ export default async function GroupDetailPage({
                 actions={
                     <div className="flex gap-2">
                         {viewerIsMember && (
-                            <Button asChild variant="outline" data-testid="leave-group">
-                                <Link href="#">Abandonar grupo</Link>
-                            </Button>
+                            <LeaveGroupButton groupId={id} viewerUsername={user.username} />
                         )}
                         {!viewerIsMember && !viewerHasPending && (
                             <JoinGroupButton groupId={id} viewerUsername={user.username} />

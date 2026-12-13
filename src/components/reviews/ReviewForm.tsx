@@ -1,7 +1,6 @@
 ﻿"use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,7 +28,6 @@ function isAlreadyRated(error: unknown): boolean {
 }
 
 export function ReviewForm({ meetupId, initialReview, canRate }: ReviewFormProps) {
-  const router = useRouter();
   const [review, setReview] = useState<ReviewEntity | undefined>(initialReview);
   const [editing, setEditing] = useState(!initialReview);
   const [rating, setRating] = useState<number>(initialReview?.rating ?? 0);
@@ -57,6 +55,7 @@ export function ReviewForm({ meetupId, initialReview, canRate }: ReviewFormProps
 
       if (review?.id !== undefined) {
         const updated = await service.updateReview(review.id, payload);
+        // Fall back to local state if the backend answers 204 (no body) so the UI still reflects the change.
         const next = updated ?? { ...review, ...payload };
         setReview(next);
         setNotice("Tu valoración se ha actualizado.");
@@ -66,13 +65,15 @@ export function ReviewForm({ meetupId, initialReview, canRate }: ReviewFormProps
         setNotice("Gracias por tu valoración.");
       }
       setEditing(false);
-      router.refresh();
     } catch (err) {
       if (isAlreadyRated(err)) {
         setError("Ya has valorado esta quedada. Recarga la página para ver y editar tu valoración.");
         setEditing(false);
       } else {
         setError(getErrorMessage(err));
+        // Roll back the form inputs so a retry re-submits the same values.
+        setRating(review?.rating ?? 0);
+        setText(review?.text ?? "");
       }
     } finally {
       setSaving(false);

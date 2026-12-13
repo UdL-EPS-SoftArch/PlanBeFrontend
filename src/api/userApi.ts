@@ -126,12 +126,17 @@ export class UsersService {
     async updateUser(id: string, user: UserFormData): Promise<{ user: User; errors?: UserValidationErrors }> {
         try {
             const resource = await patchHal(`/users/${id}`, user, this.authProvider);
-            if (!resource) throw new Error("No response from server");
-            const merged = mergeHal<User>(resource);
+            let merged: User;
+            if (!resource) {
+                // Backend returned 204 No Content: re-fetch the updated user
+                merged = await this.getUserById(id);
+            } else {
+                merged = mergeHal<User>(resource);
+            }
 
             // Extract validation errors from response body if any
             const errors: UserValidationErrors = {};
-            if ('fieldErrors' in resource && resource.fieldErrors) {
+            if (resource && 'fieldErrors' in resource && resource.fieldErrors) {
                 const fieldErrors: FieldError[] = (resource as any).fieldErrors || [];
                 for (const fe of fieldErrors) {
                     if (fe.property === 'email') errors.email = fe.message;

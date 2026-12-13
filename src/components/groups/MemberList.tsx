@@ -64,9 +64,10 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
     const router = useRouter();
     const [error, setError] = useState<string | null>(null);
     const [busyMembershipId, setBusyMembershipId] = useState<string | number | null>(null);
+    const [membershipsLocal, setMembershipsLocal] = useState<Membership[]>(memberships);
 
-    const activeMembers = memberships.filter((m) => isActiveMembership(m.status));
-    const pendingRequests = memberships.filter((m) => m.status === "PENDING");
+    const activeMembers = membershipsLocal.filter((m) => isActiveMembership(m.status));
+    const pendingRequests = membershipsLocal.filter((m) => m.status === "PENDING");
 
     const viewerMembership = memberships.find(
         (m) => memberUsername(m.member) === viewerUsername && isActiveMembership(m.status),
@@ -81,6 +82,10 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
         try {
             const service = new MembershipService(clientAuthProvider());
             await service.updateMembership(membershipId, { role: newRole });
+            // Update local state immediately so the UI reflects the change before router.refresh() lands.
+            setMembershipsLocal((prev) => prev.map((m) =>
+                m.id === membershipId ? { ...m, role: newRole } : m
+            ));
             await router.refresh();
         } catch (err) {
             setError(getErrorMessage(err));
@@ -95,6 +100,8 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
         try {
             const service = new MembershipService(clientAuthProvider());
             await service.deleteMembership(membershipId);
+            // Remove from local state immediately so the UI updates before router.refresh() lands.
+            setMembershipsLocal((prev) => prev.filter((m) => m.id !== membershipId));
             await router.refresh();
         } catch (err) {
             setError(getErrorMessage(err));
@@ -109,6 +116,10 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
         try {
             const service = new MembershipService(clientAuthProvider());
             await service.updateMembership(membershipId, { status: "ACTIVE" });
+            // Update local state immediately so pending → active is reflected before router.refresh().
+            setMembershipsLocal((prev) => prev.map((m) =>
+                m.id === membershipId ? { ...m, status: "ACTIVE" } : m
+            ));
             await router.refresh();
         } catch (err) {
             setError(getErrorMessage(err));
@@ -123,6 +134,8 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
         try {
             const service = new MembershipService(clientAuthProvider());
             await service.deleteMembership(membershipId);
+            // Remove from local state immediately so the request disappears before router.refresh().
+            setMembershipsLocal((prev) => prev.filter((m) => m.id !== membershipId));
             await router.refresh();
         } catch (err) {
             setError(getErrorMessage(err));
@@ -154,11 +167,9 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
                             <Badge variant={getRoleVariant(currentRole)} data-testid={`member-role-${memberName}`}>
                                 {currentRole}
                             </Badge>
-                            {!isPending && (
-                                <Badge variant={getStatusVariant(membership.status)} data-testid={`member-status-${memberName}`}>
-                                    {membership.status}
-                                </Badge>
-                            )}
+                            <Badge variant={getStatusVariant(membership.status)} data-testid={`member-status-${memberName}`}>
+                                {membership.status}
+                            </Badge>
                         </div>
                     </div>
                 </div>

@@ -64,7 +64,9 @@ export class MembershipService {
 
     /** `GET /memberships/search/findByGroupId?group=...` */
     async findByGroupId(group: string | number): Promise<Membership[]> {
-        const path = withQuery("/memberships/search/findByGroupId", { group });
+        // Spring Data REST expects the group as a HAL URI (e.g. /groups/42), not a bare id.
+        const groupUri = String(group).startsWith("/groups/") ? String(group) : `/groups/${group}`;
+        const path = withQuery("/memberships/search/findByGroupId", { group: groupUri });
         return this.readMemberships(await getHal(path, this.authProvider));
     }
 
@@ -94,8 +96,10 @@ export class MembershipService {
 
     /** Check if a user is a member of a group with a specific role or higher. */
     async hasRoleInGroup(member: string, group: string | number, requiredRole: GroupRole): Promise<boolean> {
-        const memberships = await this.findByGroupAndMember(group, member);
-        const active = memberships.find(m => m.status === "ACTIVE");
+        const memberships = await this.findByGroupId(group);
+        const active = memberships.find(
+            (m) => m.status === "ACTIVE" && (m.member ?? "").endsWith(`/${member}`),
+        );
         if (!active || !active.role) return false;
 
         const roleHierarchy: Record<GroupRole, number> = {
@@ -117,7 +121,7 @@ export class MembershipService {
             // `member` may be a HAL link path like `/memberships/{id}/member` or an absolute URL
             // rather than a bare username. Follow it to get the actual user's username.
             const memberLink = m.link("member")?.href ?? member;
-            if (memberLink && (memberLink.startsWith("http") || memberLink.startsWith("/memberships/"))) {
+            if (memberLink && (memberLink.startsWith("http") || memberLink.startsWith("/memberships/") || memberLink.startsWith("/users/"))) {
                 try {
                     const userResource = await getHal(memberLink, this.authProvider);
                     member = (userResource.original() as { username?: string }).username ?? member;

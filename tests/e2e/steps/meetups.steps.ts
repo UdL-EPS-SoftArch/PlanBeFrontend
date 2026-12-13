@@ -12,7 +12,7 @@ Then('I should see the meetup filters', async function () {
 });
 
 Then('I should see the pagination summary', async function () {
-  await expect(this.page.getByText(/Página \d+ de \d+/)).toBeVisible();
+  await expect(this.page.getByTestId('pagination-summary').first()).toBeVisible();
 });
 
 Then('I should see the meetup list or a clear empty message', async function () {

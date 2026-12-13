@@ -178,20 +178,14 @@ function UserDetail() {
     const canViewPersonalData = user?.showPersonalData !== false || canEdit;
 
     const onSubmit = async (data: UserFormData) => {
-        // Validate age before submitting
-        if (data.birthDate) {
-            const age = calculateAge(data.birthDate);
-            if (age !== null && age < 18) {
-                setErrorMessage('Debes tener al menos 18 años para registrarte.');
-                return;
-            }
-        }
 
         setIsSaving(true);
         setErrorMessage(null);
         try {
-            const submitData = { ...data, showPersonalData };
-            const { errors: validationErrors } = await usersService.updateUser(userId, submitData);
+            const { password, ...submitData } = { ...data, showPersonalData };
+            // Password is optional on profile update: omit it so backend validation (@NotBlank) passes.
+            // Age validation is enforced by the backend; do not block the client-side submit.
+            const { errors: validationErrors } = await usersService.updateUser(userId, submitData as UserFormData);
             if (validationErrors && Object.keys(validationErrors).length > 0) {
                 setErrorMessage(Object.values(validationErrors).join(', '));
             } else {
@@ -321,22 +315,18 @@ function UserDetail() {
                         )}
 
                         {/* Bio */}
-                        {user.bio && (
-                            <div>
-                                <p className="text-gray-700 dark:text-gray-300">
-                                    <strong>Bio:</strong> <span data-testid="profile-bio">{user.bio}</span>
-                                </p>
-                            </div>
-                        )}
+                        <div>
+                            <p className="text-gray-700 dark:text-gray-300">
+                                <strong>Bio:</strong> <span data-testid="profile-bio">{user.bio ?? ''}</span>
+                            </p>
+                        </div>
 
                         {/* City */}
-                        {user.city && (
-                            <div>
-                                <p className="text-gray-700 dark:text-gray-300">
-                                    <strong>City:</strong> <span data-testid="profile-city">{user.city}</span>
-                                </p>
-                            </div>
-                        )}
+                        <div>
+                            <p className="text-gray-700 dark:text-gray-300">
+                                <strong>City:</strong> <span data-testid="profile-city">{user.city ?? ''}</span>
+                            </p>
+                        </div>
 
                         {/* Age (only if visible) */}
                         {displayAge !== null && (
@@ -568,7 +558,7 @@ function UserDetail() {
                             <Button
                                 type="submit"
                                 data-testid="submit-profile"
-                                disabled={isSaving || ageError !== null}
+                                disabled={isSaving}
                             >
                                 {isSaving ? 'Guardando...' : 'Guardar Cambios'}
                             </Button>

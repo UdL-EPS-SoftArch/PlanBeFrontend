@@ -148,7 +148,7 @@ async function MeetupResults({ filters }: { filters: Filters }) {
                         ? "Sin resultados"
                         : `${results.totalElements} ${results.totalElements === 1 ? "quedada" : "quedadas"}`}
                 </p>
-                <p>Página {results.page + 1} de {results.totalPages}</p>
+                <p data-testid="pagination-summary">Página {results.page + 1} de {results.totalPages}</p>
             </div>
 
             {results.items.length === 0 ? (

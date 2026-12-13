@@ -97,6 +97,12 @@ export class GroupService {
         return this.readGroups(await getHal(path, this.authProvider));
     }
 
+    /** `GET /groups/search/findByMember?member=...` - groups where user is a member (active) */
+    async findByMember(member: string): Promise<Group[]> {
+        const path = withQuery("/groups/search/findByMember", { member });
+        return this.readGroups(await getHal(path, this.authProvider));
+    }
+
     /** All group searches return `List<Group>`, embedded under the `groups` relation. */
     private readGroups(resource: Resource): Group[] {
         return getEmbedded<GroupEntity>(resource, "groups");

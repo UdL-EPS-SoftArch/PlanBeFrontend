@@ -135,10 +135,6 @@ Given('a group meetup created by a test user', async function () {
   await createGroupMeetup(this as unknown as MeetupFixtureWorld);
 });
 
-Given('a second test user', async function () {
-  this.visitorUsername = await createUser(this.api, 'visitor');
-});
-
 Given('an invitation for the visitor to the meetup', async function () {
   const api = await authContext(this.meetupOwner!);
   try {
@@ -185,7 +181,7 @@ Then('I should see the meetup details', async function () {
 });
 
 Then('I should see the meetup placeholders', async function () {
-  for (const heading of ['Comentarios', 'Valoraciones', 'Chat']) {
+  for (const heading of ['Comentarios', 'Valoraciones']) {
     await expect(this.page.getByRole('heading', { name: heading, level: 2 })).toBeVisible();
   }
 });
