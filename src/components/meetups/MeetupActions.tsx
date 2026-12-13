@@ -11,8 +11,8 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { LeaveMeetupButton } from "@/components/participation/LeaveMeetupButton";
 import { Button } from "@/components/ui/button";
 import { clientAuthProvider } from "@/lib/authProvider";
-import { getErrorMessage } from "@/lib/errors";
-import type { JoinEligibility } from "@/lib/meetupRestrictions";
+import { getErrorMessage, HalError } from "@/lib/errors";
+import { restrictionErrorMessage, type JoinEligibility } from "@/lib/meetupRestrictions";
 import type { Visibility } from "@/types/meetup";
 import type { MeetupPermissions } from "@/types/meetupDetail";
 import type { ParticipationStatus } from "@/types/participation";
@@ -90,7 +90,14 @@ export function MeetupActions({
     async function join() {
         let status: ParticipationStatus | undefined;
         await run("join", () => joinedMessage(status), async () => {
-            status = await services.participations.join(meetupId);
+            try {
+                status = await services.participations.join(meetupId);
+            } catch (caught) {
+                const restriction = caught instanceof HalError && caught.status === 403 && joinEligibility
+                    ? restrictionErrorMessage(joinEligibility)
+                    : undefined;
+                throw restriction ? new Error(restriction) : caught;
+            }
         });
     }
 

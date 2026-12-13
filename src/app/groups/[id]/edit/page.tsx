@@ -21,21 +21,19 @@ export default function EditGroupPage({
     const [group, setGroup] = useState<GroupEntity | null>(null);
     const [error, setError] = useState<string | null>(null);
 
-    const load = async () => {
-        try {
-            const { id } = await params;
-            const service = new GroupService(clientAuthProvider());
-            const loaded = await service.getGroupById(id);
-            setGroup(loaded);
-        } catch (err) {
-            setError(getErrorMessage(err));
-        }
-    };
-
     useEffect(() => {
-        load();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+        let active = true;
+        (async () => {
+            try {
+                const { id } = await params;
+                const loaded = await new GroupService(clientAuthProvider()).getGroupById(id);
+                if (active) setGroup(loaded);
+            } catch (err) {
+                if (active) setError(getErrorMessage(err));
+            }
+        })();
+        return () => { active = false; };
+    }, [params]);
 
     if (error) {
         return (
