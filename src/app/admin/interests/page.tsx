@@ -1,347 +1,236 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Pencil, Tags, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { InterestService } from "@/api/interestApi";
 import { clientAuthProvider } from "@/lib/authProvider";
-import { User, hasRole } from "@/types/user";
-import { Interest } from "@/types/interest";
+import { getErrorMessage } from "@/lib/errors";
+import type { Interest } from "@/types/interest";
 import { RequireAuth } from "@/components/common/RequireAuth";
+import { PageContainer } from "@/components/common/PageContainer";
+import { PageHeader } from "@/components/common/PageHeader";
+import { LoadingState } from "@/components/common/LoadingState";
+import { ErrorState } from "@/components/common/ErrorState";
+import { EmptyState } from "@/components/common/EmptyState";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { FieldMessage } from "@/components/common/FieldMessage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertCircle, CheckCircle, Trash2, Edit2 } from "lucide-react";
+import { Label } from "@/components/ui/label";
 
 export default function AdminInterestsPage() {
     return (
-        <RequireAuth>
+        <RequireAuth roles={["ROLE_ADMIN"]}>
             <InterestsAdmin />
         </RequireAuth>
     );
 }
 
+/** Backend id of an interest, from its `uri` (`/interests/3`). */
+function interestId(interest: Interest): string {
+    return interest.uri?.split("/").filter(Boolean).pop() ?? "";
+}
+
+type LoadState =
+    | { kind: "loading" }
+    | { kind: "error"; message: string }
+    | { kind: "data"; interests: Interest[] };
+
 function InterestsAdmin() {
-    const [currentUser, setCurrentUser] = useState<User | null>(null);
-    const [interests, setInterests] = useState<Interest[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [searchText, setSearchText] = useState("");
-    const [isCreating, setIsCreating] = useState(false);
+    const service = useMemo(() => new InterestService(clientAuthProvider()), []);
+    const [state, setState] = useState<LoadState>({ kind: "loading" });
+    const [query, setQuery] = useState("");
+    const [newName, setNewName] = useState("");
+    const [createError, setCreateError] = useState<string>();
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editingName, setEditingName] = useState("");
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [newInterestName, setNewInterestName] = useState("");
+    const [editError, setEditError] = useState<string>();
     const [submitting, setSubmitting] = useState(false);
 
-    const authProvider = clientAuthProvider();
-    const interestService = new InterestService(authProvider);
+    const load = useCallback(async (text: string) => {
+        try {
+            const interests = text.trim() ? await service.searchInterests(text.trim()) : await service.getInterests();
+            setState({ kind: "data", interests });
+        } catch (error) {
+            setState({ kind: "error", message: getErrorMessage(error) });
+        }
+    }, [service]);
 
     useEffect(() => {
-        let active = true;
-        const checkAuthAndLoadData = async () => {
-            try {
-                // Check if user is admin
-                const response = await fetch('/api/identity', {
-                    headers: { 'Accept': 'application/hal+json' },
-                });
-                if (response.ok) {
-                    const data = await response.json();
-                    if (active) {
-                        setCurrentUser(data);
-                        if (!hasRole(data, 'ROLE_ADMIN')) {
-                            setErrorMessage('No tienes permiso para acceder a esta página.');
-                            return;
-                        }
-                    }
-                }
-            } catch (err) {
-                console.error(err);
-            }
+        // Debounced so typing in the search box does not fire one request per key.
+        const timer = setTimeout(() => { void load(query); }, query ? 250 : 0);
+        return () => clearTimeout(timer);
+    }, [load, query]);
 
-            // Load interests
-            try {
-                const data = await interestService.getInterests();
-                if (active) setInterests(data);
-            } catch (err) {
-                console.error(err);
-                if (active) setErrorMessage('Error al cargar los intereses.');
-            } finally {
-                if (active) setLoading(false);
-            }
-        };
-
-        checkAuthAndLoadData();
-        return () => { active = false; };
-    }, [interestService]);
-
-    const handleSearch = async (text: string) => {
-        setSearchText(text);
-        if (!text.trim()) {
-            try {
-                const data = await interestService.getInterests();
-                setInterests(data);
-            } catch (err) {
-                setErrorMessage('Error al cargar los intereses.');
-            }
+    async function create(event: React.FormEvent) {
+        event.preventDefault();
+        if (!newName.trim()) {
+            setCreateError("Escribe el nombre del interés.");
             return;
         }
-
-        try {
-            const data = await interestService.searchInterests(text);
-            setInterests(data);
-        } catch (err) {
-            setErrorMessage('Error al buscar intereses.');
-        }
-    };
-
-    const handleCreate = async () => {
-        if (!newInterestName.trim()) {
-            setErrorMessage('El nombre del interés no puede estar vacío.');
-            return;
-        }
-
         setSubmitting(true);
-        setErrorMessage(null);
+        setCreateError(undefined);
         try {
-            const { interest, errors } = await interestService.createInterest({ name: newInterestName });
+            const { errors } = await service.createInterest({ name: newName.trim() });
             if (errors && Object.keys(errors).length > 0) {
-                setErrorMessage(Object.values(errors).join(', '));
-            } else {
-                setInterests([...interests, interest]);
-                setNewInterestName("");
-                setIsCreating(false);
-                setSuccessMessage("Interés creado correctamente.");
-                setTimeout(() => setSuccessMessage(null), 3000);
+                setCreateError(errors.name ?? Object.values(errors).join(" "));
+                return;
             }
-        } catch (err) {
-            setErrorMessage(err instanceof Error ? err.message : 'Error al crear el interés.');
+            setNewName("");
+            toast.success("Interés creado", { id: "interest-created" });
+            await load(query);
+        } catch (error) {
+            setCreateError(getErrorMessage(error));
         } finally {
             setSubmitting(false);
         }
-    };
-
-    const handleUpdate = async (id: string) => {
-        if (!editingName.trim()) {
-            setErrorMessage('El nombre del interés no puede estar vacío.');
-            return;
-        }
-
-        setSubmitting(true);
-        setErrorMessage(null);
-        try {
-            const { interest, errors } = await interestService.updateInterest(id, { name: editingName });
-            if (errors && Object.keys(errors).length > 0) {
-                setErrorMessage(Object.values(errors).join(', '));
-            } else {
-                setInterests(interests.map(i => i.uri?.includes(id) ? interest : i));
-                setEditingId(null);
-                setEditingName("");
-                setSuccessMessage("Interés actualizado correctamente.");
-                setTimeout(() => setSuccessMessage(null), 3000);
-            }
-        } catch (err) {
-            setErrorMessage(err instanceof Error ? err.message : 'Error al actualizar el interés.');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const handleDelete = async (id: string) => {
-        if (!window.confirm('¿Estás seguro de que deseas eliminar este interés?')) {
-            return;
-        }
-
-        setSubmitting(true);
-        setErrorMessage(null);
-        try {
-            await interestService.deleteInterest(id);
-            setInterests(interests.filter(i => !i.uri?.includes(id)));
-            setSuccessMessage("Interés eliminado correctamente.");
-            setTimeout(() => setSuccessMessage(null), 3000);
-        } catch (err) {
-            setErrorMessage(err instanceof Error ? err.message : 'Error al eliminar el interés.');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    if (!currentUser || !hasRole(currentUser, 'ROLE_ADMIN')) {
-        return (
-            <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-                <Alert className="border-red-200 bg-red-50 dark:bg-red-900/20 max-w-md">
-                    <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
-                    <AlertDescription className="text-red-800 dark:text-red-200">
-                        No tienes permiso para acceder a esta página. Solo los administradores pueden gestionar intereses.
-                    </AlertDescription>
-                </Alert>
-            </div>
-        );
     }
 
-    if (loading) {
-        return (
-            <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-                <p>Cargando...</p>
-            </div>
-        );
+    async function save(interest: Interest) {
+        if (!editingName.trim()) {
+            setEditError("El nombre no puede quedar vacío.");
+            return;
+        }
+        setSubmitting(true);
+        setEditError(undefined);
+        try {
+            const { errors } = await service.updateInterest(interestId(interest), { name: editingName.trim() });
+            if (errors && Object.keys(errors).length > 0) {
+                setEditError(errors.name ?? Object.values(errors).join(" "));
+                return;
+            }
+            setEditingId(null);
+            toast.success("Interés actualizado", { id: "interest-updated" });
+            await load(query);
+        } catch (error) {
+            setEditError(getErrorMessage(error));
+        } finally {
+            setSubmitting(false);
+        }
+    }
+
+    async function remove(interest: Interest) {
+        try {
+            await service.deleteInterest(interestId(interest));
+            toast.success("Interés eliminado", { id: "interest-deleted" });
+            await load(query);
+        } catch (error) {
+            toast.error("No se ha podido eliminar el interés", { description: getErrorMessage(error) });
+        }
     }
 
     return (
-        <div className="min-h-screen bg-zinc-50 font-sans dark:bg-black p-8">
-            <main className="max-w-4xl mx-auto bg-white dark:bg-gray-900 rounded-lg p-8">
-                <h1 className="text-3xl font-bold mb-8">Gestión de Intereses</h1>
+        <PageContainer width="default">
+            <PageHeader
+                title="Gestión de intereses"
+                description="El catálogo de intereses que la gente elige en su perfil y en las quedadas."
+            />
 
-                {successMessage && (
-                    <Alert className="w-full mb-6 border-green-200 bg-green-50 dark:bg-green-900/20">
-                        <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400" />
-                        <AlertDescription className="text-green-800 dark:text-green-200">
-                            {successMessage}
-                        </AlertDescription>
-                    </Alert>
-                )}
-
-                {errorMessage && (
-                    <Alert className="w-full mb-6 border-red-200 bg-red-50 dark:bg-red-900/20">
-                        <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
-                        <AlertDescription className="text-red-800 dark:text-red-200">
-                            {errorMessage}
-                        </AlertDescription>
-                    </Alert>
-                )}
-
-                {/* Search */}
-                <div className="mb-6">
-                    <label className="block text-sm font-medium mb-2">Buscar intereses</label>
+            <form onSubmit={create} className="mb-8 flex flex-col gap-2 rounded-xl border p-5" noValidate>
+                <Label htmlFor="new-interest">Nuevo interés</Label>
+                <div className="flex flex-col gap-2 sm:flex-row">
                     <Input
-                        type="text"
-                        placeholder="Buscar por nombre..."
-                        value={searchText}
-                        onChange={(e) => handleSearch(e.target.value)}
+                        id="new-interest"
+                        value={newName}
+                        onChange={e => setNewName(e.target.value)}
+                        placeholder="p. ej., Escalada"
+                        aria-invalid={createError ? true : undefined}
+                        aria-describedby={createError ? "new-interest-error" : undefined}
                     />
+                    <Button type="submit" disabled={submitting}>{submitting ? "Guardando…" : "Crear interés"}</Button>
                 </div>
+                <FieldMessage id="new-interest-error" message={createError} />
+            </form>
 
-                {/* Create Form */}
-                {isCreating ? (
-                    <div className="mb-6 p-4 border rounded-lg">
-                        <div className="flex gap-2">
-                            <Input
-                                type="text"
-                                placeholder="Nombre del interés"
-                                value={newInterestName}
-                                onChange={(e) => setNewInterestName(e.target.value)}
-                            />
-                            <Button
-                                onClick={handleCreate}
-                                disabled={submitting}
-                            >
-                                {submitting ? 'Creando...' : 'Crear'}
-                            </Button>
-                            <Button
-                                variant="outline"
-                                onClick={() => {
-                                    setIsCreating(false);
-                                    setNewInterestName("");
-                                }}
-                                disabled={submitting}
-                            >
-                                Cancelar
-                            </Button>
-                        </div>
-                    </div>
-                ) : (
-                    <Button
-                        onClick={() => setIsCreating(true)}
-                        className="mb-6"
-                    >
-                        Nuevo Interés
-                    </Button>
-                )}
+            <div className="mb-5">
+                <Label htmlFor="interest-search">Buscar intereses</Label>
+                <Input
+                    id="interest-search"
+                    type="search"
+                    value={query}
+                    onChange={e => setQuery(e.target.value)}
+                    placeholder="Buscar por nombre…"
+                    className="mt-1.5"
+                />
+            </div>
 
-                {/* Interests Table */}
-                <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                        <thead className="border-b">
-                            <tr>
-                                <th className="text-left py-2 px-4">Nombre</th>
-                                <th className="text-right py-2 px-4">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {interests.length === 0 ? (
-                                <tr>
-                                    <td colSpan={2} className="text-center py-4 text-gray-500">
-                                        No hay intereses
-                                    </td>
-                                </tr>
-                            ) : (
-                                interests.map((interest) => (
-                                    <tr key={interest.uri} className="border-b hover:bg-gray-50 dark:hover:bg-gray-800">
-                                        <td className="py-3 px-4">
-                                            {editingId === interest.uri ? (
-                                                <Input
-                                                    type="text"
-                                                    value={editingName}
-                                                    onChange={(e) => setEditingName(e.target.value)}
-                                                    className="w-full"
-                                                />
-                                            ) : (
-                                                interest.name
-                                            )}
-                                        </td>
-                                        <td className="text-right py-3 px-4">
-                                            {editingId === interest.uri ? (
-                                                <>
-                                                    <Button
-                                                        size="sm"
-                                                        onClick={() => handleUpdate(interest.uri!)}
-                                                        disabled={submitting}
-                                                        className="mr-2"
-                                                    >
-                                                        Guardar
+            {state.kind === "loading" && <LoadingState label="Cargando intereses…" />}
+            {state.kind === "error" && (
+                <ErrorState
+                    message={state.message}
+                    action={<Button variant="outline" onClick={() => { setState({ kind: "loading" }); void load(query); }}>Reintentar</Button>}
+                />
+            )}
+            {state.kind === "data" && state.interests.length === 0 && (
+                <EmptyState
+                    icon={<Tags />}
+                    title={query ? "Ningún interés coincide con la búsqueda" : "Todavía no hay intereses"}
+                    description={query ? "Prueba con otra palabra o borra la búsqueda." : "Crea el primero con el formulario de arriba."}
+                />
+            )}
+            {state.kind === "data" && state.interests.length > 0 && (
+                <ul className="divide-y rounded-xl border" aria-label="Intereses">
+                    {state.interests.map(interest => {
+                        const id = interestId(interest);
+                        const editing = editingId === id;
+                        return (
+                            <li key={id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" data-testid="interest-row">
+                                {editing ? (
+                                    <form
+                                        className="flex flex-1 flex-col gap-2"
+                                        onSubmit={e => { e.preventDefault(); void save(interest); }}
+                                        noValidate
+                                    >
+                                        <Label htmlFor={`edit-interest-${id}`} className="sr-only">Nombre del interés</Label>
+                                        <div className="flex flex-col gap-2 sm:flex-row">
+                                            <Input
+                                                id={`edit-interest-${id}`}
+                                                value={editingName}
+                                                onChange={e => setEditingName(e.target.value)}
+                                                autoFocus
+                                                aria-invalid={editError ? true : undefined}
+                                                aria-describedby={editError ? `edit-interest-${id}-error` : undefined}
+                                                onKeyDown={e => { if (e.key === "Escape") setEditingId(null); }}
+                                            />
+                                            <Button type="submit" size="sm" disabled={submitting}>Guardar</Button>
+                                            <Button type="button" size="sm" variant="ghost" onClick={() => setEditingId(null)} disabled={submitting}>
+                                                Cancelar
+                                            </Button>
+                                        </div>
+                                        <FieldMessage id={`edit-interest-${id}-error`} message={editError} />
+                                    </form>
+                                ) : (
+                                    <>
+                                        <span className="font-medium">{interest.name}</span>
+                                        <div className="flex gap-1">
+                                            <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                aria-label={`Editar ${interest.name}`}
+                                                onClick={() => { setEditingId(id); setEditingName(interest.name); setEditError(undefined); }}
+                                            >
+                                                <Pencil aria-hidden="true" />
+                                            </Button>
+                                            <ConfirmDialog
+                                                trigger={
+                                                    <Button size="sm" variant="ghost" className="text-destructive" aria-label={`Eliminar ${interest.name}`}>
+                                                        <Trash2 aria-hidden="true" />
                                                     </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        onClick={() => {
-                                                            setEditingId(null);
-                                                            setEditingName("");
-                                                        }}
-                                                        disabled={submitting}
-                                                    >
-                                                        Cancelar
-                                                    </Button>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        onClick={() => {
-                                                            setEditingId(interest.uri!);
-                                                            setEditingName(interest.name);
-                                                        }}
-                                                        className="mr-2"
-                                                    >
-                                                        <Edit2 className="h-4 w-4" />
-                                                    </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        onClick={() => handleDelete(interest.uri!)}
-                                                        disabled={submitting}
-                                                        className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
-                                                    >
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </Button>
-                                                </>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </main>
-        </div>
+                                                }
+                                                title={`¿Eliminar «${interest.name}»?`}
+                                                description="Dejará de aparecer en los perfiles y en los filtros de quedadas."
+                                                confirmLabel="Eliminar"
+                                                onConfirm={() => remove(interest)}
+                                            />
+                                        </div>
+                                    </>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </PageContainer>
     );
 }

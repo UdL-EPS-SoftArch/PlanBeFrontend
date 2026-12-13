@@ -1,9 +1,11 @@
 "use client";
 
-import React from "react";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { useRouter } from "next/navigation";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import Link from "next/link";
+import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { FieldMessage } from "@/components/common/FieldMessage";
+import { PageContainer } from "@/components/common/PageContainer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -11,7 +13,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { UsersService } from "@/api/userApi";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { UserFormData } from "@/types/user";
-import { HalError } from "@/lib/errors";
+import { getErrorMessage, HalError } from "@/lib/errors";
 
 type FormValues = {
     username: string;
@@ -20,8 +22,10 @@ type FormValues = {
     displayName?: string;
 };
 
+const FIELDS: (keyof FormValues)[] = ["username", "email", "password", "displayName"];
+
 export default function RegistrationPage() {
-    const service = new UsersService(clientAuthProvider())
+    const service = new UsersService(clientAuthProvider());
     const {
         register,
         handleSubmit,
@@ -44,142 +48,115 @@ export default function RegistrationPage() {
         };
 
         try {
-            const result = await service.createUser(userData);
-            if (result.errors && Object.keys(result.errors).length > 0) {
-                if (result.errors.email) setError('email', { message: result.errors.email });
-                if (result.errors.displayName) setError('displayName', { message: result.errors.displayName });
-                return;
-            }
-            // Register successful - show toast and redirect
+            await service.createUser(userData);
             toast({
-                title: " compte creada correctament",
-                description: "Ja pots iniciar sessió.",
+                title: "Cuenta creada",
+                description: "Ya puedes entrar con tu usuario y contraseña.",
             });
             router.push("/login");
-        } catch (error: any) {
-            if (error instanceof HalError) {
-                if (error.fieldErrors.length > 0) {
-                    for (const fe of error.fieldErrors) {
-                        if (fe.property) {
-                            // Map backend field names to form field names
-                            const fieldMap: Record<string, string> = {
-                                'email': 'email',
-                                'displayName': 'displayName',
-                                'username': 'username',
-                                'password': 'password',
-                            };
-                            const formField = fieldMap[fe.property];
-                            if (formField) {
-                                setError(formField as 'username' | 'email' | 'displayName' | 'password', { message: fe.message });
-                            }
-                        }
-                    }
-                } else {
-                    toast({
-                        title: "Error al registrar",
-                        description: error.message,
-                        variant: "destructive",
-                    });
+        } catch (error: unknown) {
+            // 400: show each backend message next to its field; anything else (409 duplicate, 5xx) as a toast.
+            const fieldErrors = error instanceof HalError ? error.fieldErrors : [];
+            let mapped = false;
+            for (const fe of fieldErrors) {
+                if (fe.property && FIELDS.includes(fe.property as keyof FormValues)) {
+                    setError(fe.property as keyof FormValues, { message: fe.message });
+                    mapped = true;
                 }
-            } else {
+            }
+            if (!mapped && error instanceof HalError && error.status === 409) {
+                // Spring Data REST answers a duplicate id/email with a generic 409 ("Could not commit changes!").
+                setError("username", { message: "Ese nombre de usuario o correo ya está registrado." });
+                mapped = true;
+            }
+            if (!mapped) {
                 toast({
-                    title: "Error al registrar",
-                    description: error.message || "Error desconeixer",
+                    title: "No se ha podido crear la cuenta",
+                    description: getErrorMessage(error),
                     variant: "destructive",
                 });
             }
         }
     };
 
+    const fieldProps = (name: keyof FormValues) => ({
+        "aria-invalid": errors[name] ? true : undefined,
+        "aria-describedby": errors[name] ? `${name}-error` : undefined,
+    });
+
     return (
-        <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-            <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-16 px-16 bg-white dark:bg-black sm:items-start sm:text-left">
-                <div className="flex flex-col items-center w-full gap-6 text-center sm:items-start sm:text-left">
-                    <Card className="w-full max-w-md">
-                        <CardHeader>
-                            <CardTitle>Register</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
-                                <div>
-                                    <Label htmlFor="username">Username</Label>
-                                    <Input
-                                        id="username"
-                                        {...register("username", {
-                                            required: "Username is required",
-                                            pattern: {
-                                                value: /^\S+$/,
-                                                message: "Username cannot contain spaces",
-                                            },
-                                        })}
-                                        placeholder="e.g., john_doe"
-                                    />
-                                    {errors.username && (
-                                        <p className="text-sm text-red-600 mt-1">{errors.username.message}</p>
-                                    )}
-                                </div>
+        <PageContainer width="narrow" className="flex flex-1 flex-col items-center justify-center">
+            <Card className="w-full max-w-md">
+                <CardHeader>
+                    <h1 className="font-display text-2xl font-bold">Crear una cuenta</h1>
+                    <p className="text-sm text-ink-soft">Regístrate para apuntarte a quedadas y organizar las tuyas.</p>
+                </CardHeader>
+                <CardContent>
+                    <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4" noValidate>
+                        <div>
+                            <Label htmlFor="username">Nombre de usuario</Label>
+                            <Input
+                                id="username"
+                                autoComplete="username"
+                                placeholder="p. ej., ana_garcia"
+                                {...fieldProps("username")}
+                                {...register("username", {
+                                    required: "El nombre de usuario es obligatorio.",
+                                    pattern: { value: /^\S+$/, message: "El nombre de usuario no puede tener espacios." },
+                                })}
+                            />
+                            <FieldMessage id="username-error" message={errors.username?.message} />
+                        </div>
 
-                                <div>
-                                    <Label htmlFor="displayName">Display Name</Label>
-                                    <Input
-                                        id="displayName"
-                                        {...register("displayName")}
-                                    />
-                                    {errors.displayName && (
-                                        <p className="text-sm text-red-600 mt-1">{errors.displayName.message}</p>
-                                    )}
-                                </div>
+                        <div>
+                            <Label htmlFor="displayName">Nombre visible <span className="font-normal text-ink-soft">(opcional)</span></Label>
+                            <Input id="displayName" autoComplete="name" {...fieldProps("displayName")} {...register("displayName")} />
+                            <FieldMessage id="displayName-error" message={errors.displayName?.message} />
+                        </div>
 
-                                <div>
-                                    <Label htmlFor="email">Email</Label>
-                                    <Input
-                                        id="email"
-                                        type="email"
-                                        {...register("email", {
-                                            required: "Email is required",
-                                            pattern: {
-                                                value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                                                message: "Invalid email address",
-                                            },
-                                        })}
-                                    />
-                                    {errors.email && (
-                                        <p className="text-sm text-red-600 mt-1">{errors.email.message}</p>
-                                    )}
-                                </div>
+                        <div>
+                            <Label htmlFor="email">Correo electrónico</Label>
+                            <Input
+                                id="email"
+                                type="email"
+                                autoComplete="email"
+                                {...fieldProps("email")}
+                                {...register("email", {
+                                    required: "El correo electrónico es obligatorio.",
+                                    pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: "Escribe un correo electrónico válido." },
+                                })}
+                            />
+                            <FieldMessage id="email-error" message={errors.email?.message} />
+                        </div>
 
-                                <div>
-                                    <Label htmlFor="password">Password</Label>
-                                    <Input
-                                        id="password"
-                                        type="password"
-                                        {...register("password", {
-                                            required: "Password is required",
-                                            minLength: { value: 8, message: "Minimum 8 characters" },
-                                            maxLength: { value: 256, message: "Maximum 256 characters" }
-                                        })}
-                                    />
-                                    {errors.password && (
-                                        <p className="text-sm text-red-600 mt-1">{errors.password.message}</p>
-                                    )}
-                                </div>
+                        <div>
+                            <Label htmlFor="password">Contraseña</Label>
+                            <Input
+                                id="password"
+                                type="password"
+                                autoComplete="new-password"
+                                {...fieldProps("password")}
+                                {...register("password", {
+                                    required: "La contraseña es obligatoria.",
+                                    minLength: { value: 8, message: "La contraseña debe tener al menos 8 caracteres." },
+                                    maxLength: { value: 256, message: "La contraseña no puede superar los 256 caracteres." },
+                                })}
+                            />
+                            <FieldMessage id="password-error" message={errors.password?.message} />
+                        </div>
 
-                                <div className="flex gap-3">
-                                    <Button type="submit" className="flex-1" disabled={isSubmitting}>
-                                        {isSubmitting ? "Registering..." : "Register"}
-                                    </Button>
-                                    <a
-                                        href="/login"
-                                        className="text-sm text-blue-600 hover:text-blue-800"
-                                    >
-                                        Already have an account?
-                                    </a>
-                                </div>
-                            </form>
-                        </CardContent>
-                    </Card>
-                </div>
-            </main>
-        </div>
+                        <Button type="submit" className="mt-2 w-full" disabled={isSubmitting}>
+                            {isSubmitting ? "Creando la cuenta…" : "Crear cuenta"}
+                        </Button>
+                        <p className="text-center text-sm text-ink-soft">
+                            ¿Ya tienes cuenta?{" "}
+                            <Link href="/login" className="font-semibold text-primary underline-offset-4 hover:underline">
+                                Entra
+                            </Link>
+                        </p>
+                    </form>
+                </CardContent>
+            </Card>
+        </PageContainer>
     );
 }

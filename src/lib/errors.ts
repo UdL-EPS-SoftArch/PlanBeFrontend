@@ -68,6 +68,10 @@ export function getErrorMessage(error: unknown, fallback = "Algo ha ido mal. Int
         if (error.status === 403 && /access denied|forbidden/i.test(error.message)) {
             return DEFAULT_MESSAGES[403];
         }
+        // Generic Spring Data REST message for constraint violations on commit (duplicate keys, …).
+        if (/could not commit changes/i.test(error.message)) {
+            return DEFAULT_MESSAGES[error.status] ?? DEFAULT_MESSAGES[409];
+        }
         if (/does not meet age requirements/i.test(error.message)) {
             return "No cumples los requisitos de edad de la quedada.";
         }
