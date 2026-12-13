@@ -33,10 +33,19 @@ jobs:
         run: npm run lint
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
-      - name: Start Spring backend (spring-template image)
+      # PlanBeBackend (not the spring-template image): it seeds demo/Azqw4321 and, with the `dev`
+      # profile, the ADMIN used by the @admin scenarios. Every run starts from a fresh in-memory DB.
+      - name: Checkout PlanBeBackend
+        uses: actions/checkout@v5
+        with:
+          repository: UdL-EPS-SoftArch/PlanBeBackend
+          ref: develop
+          path: backend
+      - name: Start PlanBeBackend
         run: |
-          docker run -d --name backend -p 8080:8080 udlepssoftarch/spring-template:latest
-          for i in $(seq 1 60); do
+          docker build -t planbe-backend ./backend
+          docker run -d --name backend -p 8080:8080 -e SPRING_PROFILES_ACTIVE=dev planbe-backend
+          for i in $(seq 1 90); do
             if curl -s -o /dev/null http://127.0.0.1:8080; then
               echo "Backend is up"
               exit 0

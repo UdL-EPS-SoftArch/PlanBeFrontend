@@ -1,3 +1,4 @@
+@admin
 Feature: Panel de moderación
   In order to keep PlanBe safe
   As an ADMIN

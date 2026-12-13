@@ -10,7 +10,10 @@ function unique(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
-async function createGroupViaApi(page: any, prefix: string): Promise<void> {
+/** The part of the Cucumber World that the group fixtures read and write. */
+type GroupWorld = { page: Page; groupOwner?: string; groupId?: string; groupName?: string; groupUri?: string };
+
+async function createGroupViaApi(page: GroupWorld, prefix: string): Promise<void> {
   if (!page.groupOwner) {
     page.groupOwner = await createAndSignInUser(page.page, prefix);
   }
@@ -87,11 +90,11 @@ Given('I am not signed in', async function () {
 });
 
 Given('I have created a group', async function () {
-  await createGroupViaApi(this, 'owner');
+  await createGroupViaApi(this as unknown as GroupWorld, 'owner');
 });
 
 Given('I have created a group with a unique name', async function () {
-  await createGroupViaApi(this, 'owner');
+  await createGroupViaApi(this as unknown as GroupWorld, 'owner');
   this.uniqueGroupName = this.groupName;
 });
 
@@ -237,36 +240,13 @@ Then('I should find the created group in the search results', async function () 
 });
 
 // Membership management steps
-async function addMemberViaApi(page: any, groupId: string, memberUsername: string, role: string = 'MEMBER', status: 'ACTIVE' | 'PENDING' = 'PENDING'): Promise<void> {
-  const api = await request.newContext({
-    baseURL: API_BASE_URL,
-    extraHTTPHeaders: {
-      Accept: 'application/hal+json',
-      Authorization: basicHeader(page.groupOwner),
-    },
-  });
-  try {
-    const response = await api.post('/memberships', {
-      data: {
-        group: `/groups/${groupId}`,
-        member: `${API_BASE_URL}/users/${memberUsername}`,
-        status,
-        role,
-      },
-      headers: { 'Content-Type': 'application/json' },
-    });
-    expect(response.status()).toBe(201);
-  } finally {
-    await api.dispose();
-  }
-}
 
-async function approveMemberViaApi(page: any, membershipUri: string): Promise<void> {
+async function approveMemberViaApi(page: GroupWorld, membershipUri: string): Promise<void> {
   const api = await request.newContext({
     baseURL: API_BASE_URL,
     extraHTTPHeaders: {
       Accept: 'application/hal+json',
-      Authorization: basicHeader(page.groupOwner),
+      Authorization: basicHeader(page.groupOwner!),
     },
   });
   try {
@@ -280,24 +260,6 @@ async function approveMemberViaApi(page: any, membershipUri: string): Promise<vo
   }
 }
 
-async function createAndSignInMember(page: any, prefix: string): Promise<string> {
-  const username = unique(prefix);
-  const api = await request.newContext({
-    baseURL: API_BASE_URL,
-    extraHTTPHeaders: { Accept: 'application/hal+json' },
-  });
-  try {
-    const response = await api.post('/users', {
-      data: { username, email: `${username}@sample.app`, password: PASSWORD, displayName: username },
-      headers: { 'Content-Type': 'application/json' },
-    });
-    expect(response.status()).toBe(201);
-  } finally {
-    await api.dispose();
-  }
-  await signInAs(page.page, username);
-  return username;
-}
 
 Given('I have added active members to the group', async function () {
   // Create another user, add them as a pending member, then approve
@@ -331,7 +293,7 @@ Given('I have added active members to the group', async function () {
       });
       expect(memResponse.status()).toBe(201);
       const body = await memResponse.json();
-      await approveMemberViaApi(this, body._links?.self?.href ?? `/memberships/${body.id}`);
+      await approveMemberViaApi(this as unknown as GroupWorld, body._links?.self?.href ?? `/memberships/${body.id}`);
       this.testMemberUsername = memberUsername;
     } finally {
       await api.dispose();
@@ -373,7 +335,7 @@ Given('I have added an active member to the group', async function () {
       });
       expect(memResponse.status()).toBe(201);
       const body = await memResponse.json();
-      await approveMemberViaApi(this, body._links?.self?.href ?? `/memberships/${body.id}`);
+      await approveMemberViaApi(this as unknown as GroupWorld, body._links?.self?.href ?? `/memberships/${body.id}`);
       this.testMemberUsername = memberUsername;
     } finally {
       await api.dispose();
@@ -440,7 +402,7 @@ Given('another user is a regular member of the group', async function () {
       });
       expect(memResponse.status()).toBe(201);
       const body = await memResponse.json();
-      await approveMemberViaApi(this, body._links?.self?.href ?? `/memberships/${body.id}`);
+      await approveMemberViaApi(this as unknown as GroupWorld, body._links?.self?.href ?? `/memberships/${body.id}`);
       this.regularMemberUsername = memberUsername;
     } finally {
       await api.dispose();
