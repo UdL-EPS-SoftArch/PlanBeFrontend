@@ -5,7 +5,7 @@ import { NotificationService } from "@/api/notificationApi";
 import { ErrorState } from "@/components/common/ErrorState";
 import { PageContainer } from "@/components/common/PageContainer";
 import { Button } from "@/components/ui/button";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { getErrorMessage, HalError } from "@/lib/errors";
 import { requireUser } from "@/lib/session";
 

@@ -12,7 +12,7 @@ import {
     PaginationItem,
     PaginationLink,
 } from "@/components/ui/pagination";
-import { serverAuthProvider } from "@/lib/authProvider";
+import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { getErrorMessage } from "@/lib/errors";
 import { requireUser } from "@/lib/session";
 

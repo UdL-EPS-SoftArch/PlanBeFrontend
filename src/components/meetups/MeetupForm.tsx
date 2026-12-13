@@ -169,7 +169,6 @@ export function MeetupForm({
         setError,
         setValue,
         watch,
-        setValue,
         formState: { errors, isSubmitting },
     } = useForm<MeetupFormValues>({ defaultValues: { ...baseDefaults, ...initial } });
 
