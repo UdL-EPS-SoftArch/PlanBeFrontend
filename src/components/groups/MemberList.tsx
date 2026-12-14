@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useRouter } from "next/navigation";
 import { getErrorMessage } from "@/lib/errors";
 import type { Membership, MembershipStatus, GroupRole } from "@/types/membership";
-import { isActiveMembership, managesGroup, memberUsername } from "@/types/membership";
+import { isActiveMembership, managesGroup, memberMatchesUsername, memberUsername } from "@/types/membership";
 import { userInitials } from "@/types/user";
 
 interface MemberListProps {
@@ -70,7 +70,7 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
     const pendingRequests = membershipsLocal.filter((m) => m.status === "PENDING");
 
     const viewerMembership = memberships.find(
-        (m) => memberUsername(m.member) === viewerUsername && isActiveMembership(m.status),
+        (m) => memberMatchesUsername(m.member, viewerUsername) && isActiveMembership(m.status),
     );
     const viewerIsAdmin = viewerMembership?.role === "ADMIN";
 
@@ -145,8 +145,12 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
     }
 
     function renderMember(membership: Membership, isPending: boolean) {
-        const memberName = memberUsername(membership.member) ?? membership.member ?? "Usuario desconocido";
-        const isViewer = memberName === viewerUsername;
+        // member may be a bare username, /users/{username}, or an unresolved /memberships/{id}/member link.
+        // memberMatchesUsername handles all cases for matching; for display we fall back to the raw
+        // member value if the username cannot be resolved.
+        const resolvedName = memberUsername(membership.member) ?? "";
+        const memberName = (resolvedName || membership.member) ?? "Usuario desconocido";
+        const isViewer = resolvedName ? resolvedName === viewerUsername : memberMatchesUsername(membership.member, viewerUsername);
         const currentRole = membership.role ?? "MEMBER";
         const canChangeRole = canManage;
 
@@ -223,7 +227,7 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
                                     </Button>
                                 }
                                 title="Expulsar miembro"
-                                description={`¿Estás seguro de que quieres expulsar a ${memberName}? Esta acción no se puede deshacer.`}
+                                description="¿Estás seguro de que quieres expulsar a este miembro? Esta acción no se puede deshacer."
                                 onConfirm={() => removeMember(membership.id!)}
                             />
                         )}

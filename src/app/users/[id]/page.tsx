@@ -60,6 +60,7 @@ function UserDetail() {
     });
 
     const [showPersonalData, setShowPersonalData] = useState(user?.showPersonalData ?? true);
+const [avatarLoadError, setAvatarLoadError] = useState(false);
 
     const birthDate = watch('birthDate');
 
@@ -274,8 +275,14 @@ function UserDetail() {
                                     className="h-24 w-24 rounded-full object-cover"
                                     onError={(e) => {
                                         (e.target as HTMLImageElement).style.display = 'none';
+                                        setAvatarLoadError(true);
                                     }}
                                 />
+                                {avatarLoadError && (
+                                    <div className="h-24 w-24 rounded-full bg-gray-300 dark:bg-gray-700 flex items-center justify-center">
+                                        <span className="text-gray-600 dark:text-gray-400">No avatar</span>
+                                    </div>
+                                )}
                             </div>
                         ) : (
                             <div data-testid="profile-avatar" className="h-24 w-24 rounded-full bg-gray-300 dark:bg-gray-700 flex items-center justify-center">

@@ -30,15 +30,17 @@ export class MembershipService {
         return getPage<MembershipEntity>("/memberships", "memberships", this.authProvider, { page, size });
     }
 
-    /** Follows HAL `next` links to build a full list. */
+    /** Follows HAL `next` links to build a full list. Each page is processed through `readMemberships`
+     * so that `member` HAL links are resolved to actual usernames and membership ids are extracted
+     * from self links. */
     async getAllMemberships(maxPages = 20): Promise<Membership[]> {
-        let current = await this.getMembershipsPage(0, 100);
-        const all = [...current.items];
-        while (current.links.next && maxPages > 1) {
-            const next = await getNextPage<MembershipEntity>(current, this.authProvider);
-            if (!next) break;
-            current = next;
-            all.push(...next.items);
+        let resource = await getHal("/memberships?page=0&size=100", this.authProvider);
+        let all = await this.readMemberships(resource);
+        while (maxPages > 1) {
+            const nextHref = resource.link("next")?.href;
+            if (!nextHref) break;
+            resource = await getHal(nextHref, this.authProvider);
+            all.push(...(await this.readMemberships(resource)));
             maxPages--;
         }
         return all;

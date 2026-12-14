@@ -12,7 +12,7 @@ import { getErrorMessage } from "@/lib/errors";
 import type { Group } from "@/types/group";
 import { groupId } from "@/types/group";
 import type { Membership } from "@/types/membership";
-import { isActiveMembership, memberUsername } from "@/types/membership";
+import { isActiveMembership, memberMatchesUsername } from "@/types/membership";
 
 export const metadata = { title: "Mis grupos" };
 
@@ -37,7 +37,10 @@ export default async function MyGroupsPage() {
         const allMemberships = await membershipService.getAllMemberships();
         const memberGroupIds = new Set(
             allMemberships
-                .filter((m) => isActiveMembership(m.status) && memberUsername(m.member) === user.username)
+                .filter((m) => {
+                    if (!isActiveMembership(m.status)) return false;
+                    return memberMatchesUsername(m.member, user.username);
+                })
                 .map((m) => {
                     const g = m.group;
                     if (typeof g === "string") {

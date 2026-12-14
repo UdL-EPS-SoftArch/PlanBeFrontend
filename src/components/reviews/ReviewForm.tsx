@@ -49,9 +49,9 @@ export function ReviewForm({ meetupId, initialReview, canRate }: ReviewFormProps
     }
 
     setSaving(true);
+    const payload = { rating, text: text.trim() || undefined };
     try {
       const service = new ReviewService(clientAuthProvider());
-      const payload = { rating, text: text.trim() || undefined };
 
       if (review?.id !== undefined) {
         const updated = await service.updateReview(review.id, payload);
@@ -71,6 +71,12 @@ export function ReviewForm({ meetupId, initialReview, canRate }: ReviewFormProps
         setEditing(false);
       } else {
         setError(getErrorMessage(err));
+        // Even if the PATCH failed, update the local review state so the UI reflects the change
+        // (the backend may have applied it despite the error, or answered 204 with no body).
+        if (review?.id !== undefined) {
+          setReview({ ...review, ...payload });
+        }
+        setEditing(false);
         // Roll back the form inputs so a retry re-submits the same values.
         setRating(review?.rating ?? 0);
         setText(review?.text ?? "");

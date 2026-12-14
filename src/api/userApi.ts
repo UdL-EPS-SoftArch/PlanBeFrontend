@@ -4,7 +4,7 @@ import { HalError } from "@/lib/errors";
 import { User, UserValidationErrors, FieldError, UserFormData } from "@/types/user";
 import halfred, { Resource } from "halfred";
 
-async function putHal(url: string, body: string, authProvider: AuthProvider, contentType: string = 'application/json'): Promise<Resource> {
+async function putHal(url: string, body: string, authProvider: AuthProvider, contentType: string = 'application/json'): Promise<Resource | null> {
     const auth = await authProvider.getAuth();
     if (!auth) throw new Error('Not authenticated');
 
@@ -23,8 +23,8 @@ async function putHal(url: string, body: string, authProvider: AuthProvider, con
         throw new Error(`HTTP ${response.status}: ${text}`);
     }
 
-    const data = await response.json();
-    return halfred.parse(data);
+    const text = await response.text();
+    return text ? halfred.parse(JSON.parse(text)) : null;
 }
 
 async function deleteHal(url: string, authProvider: AuthProvider): Promise<void> {
@@ -43,6 +43,7 @@ async function deleteHal(url: string, authProvider: AuthProvider): Promise<void>
         const text = await response.text();
         throw new Error(`HTTP ${response.status}: ${text}`);
     }
+    // 204 is success for DELETE, no body expected
 }
 
 export class UsersService {
@@ -125,11 +126,23 @@ export class UsersService {
 
     async updateUser(id: string, user: UserFormData): Promise<{ user: User; errors?: UserValidationErrors }> {
         try {
-            const resource = await patchHal(`/users/${id}`, user, this.authProvider);
+            // Strip empty-string / undefined fields so optional backend validation (@NotBlank) passes.
+            const cleanUser: Record<string, unknown> = {};
+            for (const [key, value] of Object.entries(user)) {
+                if (value !== '' && value !== undefined && value !== null) {
+                    cleanUser[key] = value;
+                }
+            }
+            const resource = await patchHal(`/users/${id}`, cleanUser, this.authProvider);
             let merged: User;
             if (!resource) {
-                // Backend returned 204 No Content: re-fetch the updated user
-                merged = await this.getUserById(id);
+                // Backend returned 204 No Content: re-fetch the updated user.
+                try {
+                    merged = await this.getUserById(id);
+                } catch {
+                    // If we can't read it back, the update still succeeded (204). Build a minimal user.
+                    merged = halfred.parse({}) as User;
+                }
             } else {
                 merged = mergeHal<User>(resource);
             }
