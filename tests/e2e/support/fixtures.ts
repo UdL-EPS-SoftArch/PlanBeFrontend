@@ -14,8 +14,18 @@ export function unique(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function basicHeader(username: string): string {
-  return `Basic ${Buffer.from(`${username}:${PASSWORD}`).toString('base64')}`;
+/** Seeded by PlanBeBackend in every profile (DBInitialization). */
+export const SEEDED_USERNAME = process.env.E2E_USERNAME ?? 'demo';
+/**
+ * Seeded by PlanBeBackend only with the `dev`/`test` profiles. Scenarios that need it are tagged
+ * `@admin`; run `npm run test:e2e:no-admin` against a backend without it. The client never grants
+ * itself ROLE_ADMIN.
+ */
+export const ADMIN_USERNAME = process.env.E2E_ADMIN_USERNAME ?? 'admin';
+export const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? 'password';
+
+export function basicHeader(username: string, password = PASSWORD): string {
+  return `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`;
 }
 
 /** API client authenticated as `username`; dispose it when done. */
@@ -40,22 +50,63 @@ export async function asUser<T>(username: string, fn: (api: APIRequestContext) =
 }
 
 /** Signs the browser in by setting the same cookie the login page writes. */
-export async function signInAs(page: Page, username: string): Promise<void> {
+export async function signInAs(page: Page, username: string, password = PASSWORD): Promise<void> {
   await page.context().addCookies([{
     name: 'MYAPP_AUTH',
-    value: encodeURIComponent(basicHeader(username)),
+    value: encodeURIComponent(basicHeader(username, password)),
     url: WEB_BASE_URL,
     sameSite: 'Strict',
   }]);
 }
 
-export async function createUser(api: APIRequestContext, prefix: string): Promise<string> {
+/**
+ * Registers a fresh user through `POST /users` (anonymous, as the sign-up form does). The username
+ * gets a unique suffix so scenarios never depend on the order they run in or on leftover data.
+ * Passwords must have 8–256 characters (backend `@Length`).
+ */
+/** Signs the browser in as the seeded ADMIN (only in `@admin` scenarios). */
+export async function signInAsAdmin(page: Page): Promise<void> {
+  await signInAs(page, ADMIN_USERNAME, ADMIN_PASSWORD);
+}
+
+/** API client authenticated as the seeded ADMIN. */
+export async function asAdmin<T>(fn: (api: APIRequestContext) => Promise<T>): Promise<T> {
+  const api = await request.newContext({
+    baseURL: API_BASE_URL,
+    extraHTTPHeaders: {
+      Authorization: basicHeader(ADMIN_USERNAME, ADMIN_PASSWORD),
+      Accept: 'application/hal+json',
+      'Content-Type': 'application/json',
+    },
+  });
+  try {
+    return await fn(api);
+  } finally {
+    await api.dispose();
+  }
+}
+
+export async function createUser(api: APIRequestContext, prefix: string, password = PASSWORD): Promise<string> {
+  if (password.length < 8) throw new Error(`Test passwords need at least 8 characters, got "${password}"`);
   const username = unique(prefix);
   const response = await api.post('/users', {
-    data: { username, email: `${username}@sample.app`, password: PASSWORD, displayName: username },
+    data: { username, email: `${username}@sample.app`, password, displayName: username },
   });
   expect(response.status()).toBe(201);
   return username;
+}
+
+/** Whether `GET /identity` accepts these credentials. */
+export async function canLogin(username: string, password = PASSWORD): Promise<boolean> {
+  const api = await request.newContext({
+    baseURL: API_BASE_URL,
+    extraHTTPHeaders: { Authorization: basicHeader(username, password), Accept: 'application/hal+json' },
+  });
+  try {
+    return (await api.get('/identity')).ok();
+  } finally {
+    await api.dispose();
+  }
 }
 
 export async function createdId(response: APIResponse): Promise<string> {

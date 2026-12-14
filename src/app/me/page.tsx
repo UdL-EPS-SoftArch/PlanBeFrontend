@@ -82,7 +82,7 @@ function Me() {
 
     return (
         <div className="flex min-h-screen flex-col bg-zinc-50 font-sans dark:bg-black">
-            <main className="flex-1 w-full max-w-3xl mx-auto py-16 px-16 sm:items-start">
+            <div className="flex-1 w-full max-w-3xl mx-auto py-16 px-16 sm:items-start">
                 <div className="flex flex-col items-center w-full gap-6 text-center sm:items-start sm:text-left">
                     <Card className="w-full">
                         <CardHeader>
@@ -167,7 +167,7 @@ function Me() {
                         </CardContent>
                     </Card>
                 </div>
-            </main>
+            </div>
         </div>
     );
 }

@@ -63,7 +63,7 @@ export default async function Home() {
     const signedIn = !!(await serverAuthProvider.getAuth());
 
     return (
-        <main className="flex flex-col">
+        <div className="flex flex-col">
             <section className="mx-auto flex w-full max-w-[1240px] flex-col px-5 pb-16 pt-14 sm:pt-[72px]">
                 <div className="flex max-w-3xl flex-col gap-6">
                     <span className="self-start rounded-full bg-accent px-3 py-1.5 text-[13px] font-semibold text-accent-foreground">
@@ -126,6 +126,6 @@ export default async function Home() {
                     </Button>
                 </div>
             </section>
-        </main>
+        </div>
     );
 }

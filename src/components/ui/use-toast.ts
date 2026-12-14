@@ -1,42 +1,22 @@
-import { useEffect } from "react";
+import { toast as sonnerToast } from "sonner";
 
-let toastTimer: NodeJS.Timeout | null = null;
+type ToastOptions = {
+    title: string;
+    description?: string;
+    variant?: "default" | "destructive";
+};
+
+/**
+ * Thin adapter over Sonner kept for the pages that still call `useToast()`. Every toast goes
+ * through the single `<Toaster />` of the root layout; the id makes a repeated toast (double
+ * submit, React strict mode) replace the visible one instead of stacking a duplicate.
+ */
+export function notify({ title, description, variant = "default" }: ToastOptions) {
+    const options = { description, id: `${variant}:${title}:${description ?? ""}` };
+    if (variant === "destructive") sonnerToast.error(title, options);
+    else sonnerToast.success(title, options);
+}
 
 export function useToast() {
-    const toast = (options: {
-        title: string;
-        description: string;
-        variant?: "default" | "destructive";
-    }) => {
-        // Si ja existeix un toast actiu, el suprimim
-        if (toastTimer) {
-            clearTimeout(toastTimer);
-            toastTimer = null;
-        }
-
-        // Creem el toast amb sonner
-        const div = document.createElement("div");
-        div.setAttribute("data-toast", "true");
-
-        // Use sonner's Toaster if available, otherwise simple alert
-        const sonner = (window as any)?.Sonner?.toast;
-        if (sonner) {
-            sonner({
-                title: options.title,
-                description: options.description,
-                variant: options.variant || "default",
-            });
-        } else {
-            // Fallback: simple alert
-            alert(`${options.title}\n\n${options.description}`);
-        }
-
-        // Auto-dismiss after 5 seconds
-        toastTimer = setTimeout(() => {
-            if (div?.remove) div.remove();
-            toastTimer = null;
-        }, 5000);
-    };
-
-    return { toast };
+    return { toast: notify };
 }

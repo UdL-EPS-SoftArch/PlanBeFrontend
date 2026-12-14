@@ -35,7 +35,7 @@ export class InterestService {
         try {
             const resource = await postHal('/interests', interest, this.authProvider);
             return { interest: resource as Interest };
-        } catch (error: any) {
+        } catch (error: unknown) {
             if (error instanceof HalError) {
                 const errors: InterestValidationErrors = {};
                 for (const fe of error.fieldErrors) {
@@ -52,7 +52,7 @@ export class InterestService {
         try {
             const resource = await patchHal(`/interests/${id}`, interest, this.authProvider);
             return { interest: resource as Interest };
-        } catch (error: any) {
+        } catch (error: unknown) {
             if (error instanceof HalError) {
                 const errors: InterestValidationErrors = {};
                 for (const fe of error.fieldErrors) {

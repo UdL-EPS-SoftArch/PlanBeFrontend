@@ -211,7 +211,10 @@ export class MeetupDetailService {
             const embedded = getEmbedded<ReviewEntity>(resource, "reviews");
             const found = embedded[0] ?? plain<ReviewEntity & Resource>(resource);
             if (found && (found.rating !== undefined || found.id !== undefined || found.uri)) {
-                return plain<ReviewEntity>(found);
+                const review = plain<ReviewEntity>(found);
+                // Spring Data REST exposes `uri`, not `id`; the form needs the id to PATCH instead of POST again.
+                const id = review.id ?? lastSegment(review.uri);
+                return id !== undefined ? { ...review, id: Number(id) } : review;
             }
             return undefined;
         } catch {

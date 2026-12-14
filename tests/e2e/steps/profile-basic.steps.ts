@@ -1,48 +1,45 @@
 import { Given, When, Then } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
-import { request, type Page } from 'playwright';
+import { WEB_BASE_URL, asUser, createUser, signInAs } from '../support/fixtures.ts';
 
-const API_BASE_URL = process.env.E2E_API_BASE_URL ?? 'http://127.0.0.1:8080';
-const WEB_BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
-const USERNAME = process.env.E2E_USERNAME ?? 'demo';
-const PASSWORD = process.env.E2E_PASSWORD ?? 'Azqw4321';
-
-function basicHeader(username: string): string {
-  return `Basic ${Buffer.from(`${username}:${PASSWORD}`).toString('base64')}`;
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Cucumber {
+    interface World {
+      /** Owner of the profile edited by profile-basic.feature. */
+      profileUser?: string;
+      newAvatarUrl?: string;
+    }
+  }
 }
 
-async function signInAs(page: Page, username: string): Promise<void> {
-  await page.context().addCookies([{
-    name: 'MYAPP_AUTH',
-    value: encodeURIComponent(basicHeader(username)),
-    url: WEB_BASE_URL,
-    sameSite: 'Strict',
-  }]);
-}
+const SEEDED_PROFILE = { displayName: 'Perfil E2E', bio: 'Me gusta caminar por la montaña.', city: 'Lleida' };
 
-Given('I am logged in as "demo"', async function () {
-  await signInAs(this.page, USERNAME);
+/** A fresh user with a filled-in profile, so the scenarios never change the shared "demo" account. */
+Given('I am logged in as a user with a filled-in profile', async function () {
+  this.profileUser = await createUser(this.api, 'perfil');
+  await asUser(this.profileUser, async api => {
+    const response = await api.patch(`/users/${this.profileUser}`, { data: SEEDED_PROFILE });
+    expect(response.ok()).toBe(true);
+  });
+  await signInAs(this.page, this.profileUser);
 });
 
 Given('I am on the profile page', async function () {
-  await this.page.goto(`${WEB_BASE_URL}/users/${USERNAME}`);
-  await this.page.waitForURL(`**/users/${USERNAME}`, { timeout: 15_000 });
+  await this.page.goto(`${WEB_BASE_URL}/users/${this.profileUser}`);
+  await expect(this.page.getByTestId('profile-display-name')).toBeVisible({ timeout: 15_000 });
 });
 
 Then('I should see my current display name', async function () {
-  const displayName = await this.page.locator('[data-testid="profile-display-name"]').textContent();
-  expect(displayName).toBeTruthy();
-  this.currentDisplayName = displayName?.trim();
+  await expect(this.page.getByTestId('profile-display-name')).toHaveText(SEEDED_PROFILE.displayName);
 });
 
 Then('I should see my current bio', async function () {
-  const bio = await this.page.locator('[data-testid="profile-bio"]').textContent();
-  this.currentBio = bio?.trim() || '';
+  await expect(this.page.getByTestId('profile-bio')).toHaveText(SEEDED_PROFILE.bio);
 });
 
 Then('I should see my current city', async function () {
-  const city = await this.page.locator('[data-testid="profile-city"]').textContent();
-  this.currentCity = city?.trim() || '';
+  await expect(this.page.getByTestId('profile-city')).toHaveText(SEEDED_PROFILE.city);
 });
 
 Then('I should see my profile avatar', async function () {
@@ -76,7 +73,7 @@ When('I clear the bio field', async function () {
 
 When('I submit the profile form', async function () {
   await this.page.click('[data-testid="submit-profile"]');
-  await this.page.waitForURL(`**/users/${USERNAME}`, { timeout: 15_000 });
+  await expect(this.page.getByTestId('profile-form')).toBeHidden({ timeout: 15_000 });
 });
 
 Then(/^I should see "([^"]*)" as display name$/, async function (displayName: string) {
@@ -88,8 +85,8 @@ Then(/^I should see "([^"]*)" as city$/, async function (city: string) {
 });
 
 Then('I should see an empty bio field', async function () {
-  const bio = await this.page.locator('[data-testid="profile-bio"]').textContent();
-  expect(bio?.trim()).toBe('');
+  // An empty bio is not rendered at all.
+  await expect(this.page.getByTestId('profile-bio')).toHaveCount(0);
 });
 
 Then('I should see the new avatar in my profile', async function () {

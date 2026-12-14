@@ -175,7 +175,7 @@ Then('I should see the meetup details', async function () {
   await expect(this.page.getByRole('heading', { level: 1 })).toHaveText(this.meetupTitle!);
   await expect(this.page.getByText(this.meetupDescription!, { exact: true })).toBeVisible();
   await expect(this.page.getByText('Organizador', { exact: true })).toBeVisible();
-  await expect(this.page.getByText(this.meetupOwner!, { exact: true })).toBeVisible();
+  await expect(this.page.locator('main').getByText(this.meetupOwner!, { exact: true })).toBeVisible();
   await expect(this.page.getByText('Deporte', { exact: true })).toBeVisible();
   await expect(this.page.getByText('Abierta', { exact: true })).toBeVisible();
   await expect(this.page.getByText(this.meetupVisibilityLabel!, { exact: true }).first()).toBeVisible();

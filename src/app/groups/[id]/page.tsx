@@ -106,10 +106,8 @@ export default async function GroupDetailPage({
                 description={group.description}
                 actions={
                     <div className="flex gap-2">
-                        {viewerIsMember && (
-                            <Button asChild variant="outline" data-testid="leave-group">
-                                <Link href="#">Abandonar grupo</Link>
-                            </Button>
+                        {viewerHasPending && (
+                            <Badge variant="warning" data-testid="membership-pending">Solicitud pendiente</Badge>
                         )}
                         {!viewerIsMember && !viewerHasPending && (
                             <JoinGroupButton groupId={id} viewerUsername={user.username} />

@@ -10,7 +10,20 @@ export type ViewerProfile = {
 export type JoinEligibility = {
     eligible: boolean;
     reason?: string;
+    /** Requirements the viewer does not meet, in the order they were checked. */
+    failed?: ("age" | "gender")[];
 };
+
+/**
+ * Message for a 403 on `POST /participations` when the viewer misses a restriction: the backend
+ * hides its reason ("User does not meet … requirements") in the response body.
+ */
+export function restrictionErrorMessage(eligibility: JoinEligibility): string | undefined {
+    if (eligibility.eligible || !eligibility.failed?.length) return undefined;
+    return eligibility.failed[0] === "age"
+        ? "No cumples los requisitos de edad de la quedada."
+        : "No cumples los requisitos de género de la quedada.";
+}
 
 /** Spanish audience labels shared by the detail page and the pre-join warning. */
 export const TARGET_GENDER_LABELS: Record<TargetGender, string> = {
@@ -67,6 +80,7 @@ function genderLine(targetGender: TargetGender | undefined): string | undefined 
  */
 export function checkJoinEligibility(meetup: MeetupEntity, viewer: ViewerProfile): JoinEligibility {
     const reasons: string[] = [];
+    const failed: ("age" | "gender")[] = [];
     const { minAge, maxAge, targetGender } = meetup;
 
     if (minAge !== undefined && (viewer.age === undefined || viewer.age < minAge)) {
@@ -74,12 +88,14 @@ export function checkJoinEligibility(meetup: MeetupEntity, viewer: ViewerProfile
             ? "No hemos podido comprobar tu edad"
             : `Tienes ${viewer.age} años`;
         reasons.push(`No cumples el requisito de edad: ${known}; esta quedada requiere al menos ${minAge} años.`);
+        failed.push("age");
     }
     if (maxAge !== undefined && (viewer.age === undefined || viewer.age > maxAge)) {
         const known = viewer.age === undefined
             ? "No hemos podido comprobar tu edad"
             : `Tienes ${viewer.age} años`;
         reasons.push(`No cumples el requisito de edad: ${known}; el máximo es ${maxAge} años.`);
+        if (!failed.includes("age")) failed.push("age");
     }
     if (targetGender) {
         const label = TARGET_GENDER_LABELS[targetGender] ?? targetGender.toLowerCase();
@@ -88,10 +104,11 @@ export function checkJoinEligibility(meetup: MeetupEntity, viewer: ViewerProfile
                 ? "No hemos podido comprobar tu género"
                 : "Tu género no coincide";
             reasons.push(`No cumples el requisito de género: ${known}; esta quedada es solo para ${label}.`);
+            failed.push("gender");
         }
     }
 
     return reasons.length === 0
         ? { eligible: true }
-        : { eligible: false, reason: reasons.join(" ") };
+        : { eligible: false, reason: reasons.join(" "), failed };
 }
