@@ -43,14 +43,20 @@ async function createAndSignInUser(page: Page, prefix: string): Promise<string> 
   return username;
 }
 
-Given('a second test user', async function () {
-  this.secondUser = await createAndSignInUser(this.page, 'visitor');
-  this.visitorUsername = this.secondUser;
-  // Keep the second user signed in; the next step may need their cookie.
+/** Different wording from "a second test user" (meetup-detail.steps.ts), which only creates the user. */
+async function createSecondUser(world: { page: Page; groupOwner: string; secondUser?: string; visitorUsername?: string }): Promise<void> {
+  world.secondUser = await createAndSignInUser(world.page, 'visitor');
+  world.visitorUsername = world.secondUser;
+  // Re-sign in as owner after signing in the second user
+  await signInAs(world.page, world.groupOwner);
+}
+
+Given('a second test user for the group', async function () {
+  await createSecondUser(this as unknown as Parameters<typeof createSecondUser>[0]);
 });
 
 Given('the second user has requested to join the group', async function () {
-  if (!this.secondUser) await this['a second test user']();
+  if (!this.secondUser) await createSecondUser(this as unknown as Parameters<typeof createSecondUser>[0]);
 
   const api = await request.newContext({
     baseURL: API_BASE_URL,
@@ -78,7 +84,7 @@ Given('the second user has requested to join the group', async function () {
 });
 
 Given('the second user is an active member of the group', async function () {
-  if (!this.secondUser) await this['a second test user']();
+  if (!this.secondUser) await createSecondUser(this as unknown as Parameters<typeof createSecondUser>[0]);
 
   const api = await request.newContext({
     baseURL: API_BASE_URL,
@@ -128,18 +134,17 @@ When('the group owner rejects the membership request', async function () {
 
 When('the group owner removes the member', async function () {
   await this.page.getByTestId(`remove-member-${this.secondUser}`).click();
-  // Confirm in the dialog (ConfirmDialog confirm button label defaults to "Confirmar")
-  await this.page.getByRole('button', { name: /confirmar|sí|expulsar|delete|eliminar/i }).click();
+  await this.page.getByRole('dialog').getByRole('button', { name: 'Confirmar' }).click();
 });
 
 When('the second user leaves the group', async function () {
   await this.page.getByTestId('leave-group').click();
+  await this.page.getByRole('dialog').getByRole('button', { name: 'Abandonar' }).click();
 });
 
 Then('the membership should be pending', async function () {
-  await signInAs(this.page, this.groupOwner);
-  await this.page.goto(`${WEB_BASE_URL}/groups/${this.groupId}`);
-  await expect(this.page.getByTestId(`member-status-${this.secondUser}`)).toHaveText(/PENDING/i);
+  await expect(this.page.getByTestId('membership-pending')).toHaveText('Solicitud pendiente', { timeout: 15_000 });
+  await expect(this.page.getByTestId('join-group')).toHaveCount(0);
 });
 
 Then('the group owner should see the pending request', async function () {
@@ -152,12 +157,21 @@ Then('the membership should be active', async function () {
   await expect(this.page.getByTestId(`member-status-${this.secondUser}`)).toHaveText(/ACTIVE/i);
 });
 
+// "Mis grupos" only lists the groups a user owns, so the new member checks the group detail instead.
 Then('the member should see the group in their groups', async function () {
   await signInAs(this.page, this.secondUser);
-  await this.page.goto(`${WEB_BASE_URL}/me/groups`);
-  await expect(this.page.getByRole('heading', { level: 3, name: this.groupName })).toBeVisible({ timeout: 15_000 });
+  await this.page.goto(`${WEB_BASE_URL}/groups/${this.groupId}`);
+  await expect(this.page.getByTestId(`member-role-${this.secondUser}`)).toBeVisible({ timeout: 15_000 });
+  await expect(this.page.getByTestId('join-group')).toHaveCount(0);
   await signInAs(this.page, this.groupOwner);
 });
+
+/** No membership row for the second user is left in the group detail (pending nor active). */
+async function expectNoMembershipRow(page: Page, username: string): Promise<void> {
+  await page.reload();
+  await expect(page.getByTestId(`member-role-${username}`)).toHaveCount(0);
+  await expect(page.getByTestId(`approve-membership-${username}`)).toHaveCount(0);
+}
 
 Then('the membership should not exist', async function () {
   await signInAs(this.page, this.groupOwner);

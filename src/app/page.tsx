@@ -5,6 +5,7 @@ import { MeetupService } from "@/api/meetupApi";
 import { serverAuthProvider } from "@/lib/serverAuthProvider";
 import { getErrorMessage } from "@/lib/errors";
 import { MeetupCard } from "@/components/meetups/MeetupCard";
+import { RecommendedMeetupsSection, RecommendedMeetupsSkeleton } from "@/components/meetups/RecommendedMeetups";
 import { CardGridSkeleton } from "@/components/common/LoadingState";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
@@ -57,9 +58,12 @@ async function UpcomingMeetups() {
     );
 }
 
-export default function Home() {
+export default async function Home() {
+    // Recommendations need a session (RF-9): anonymous visitors never see the block or its skeleton.
+    const signedIn = !!(await serverAuthProvider.getAuth());
+
     return (
-        <main className="flex flex-col">
+        <div className="flex flex-col">
             <section className="mx-auto flex w-full max-w-[1240px] flex-col px-5 pb-16 pt-14 sm:pt-[72px]">
                 <div className="flex max-w-3xl flex-col gap-6">
                     <span className="self-start rounded-full bg-accent px-3 py-1.5 text-[13px] font-semibold text-accent-foreground">
@@ -79,6 +83,12 @@ export default function Home() {
                 </div>
 
             </section>
+
+            {signedIn && (
+                <Suspense fallback={<RecommendedMeetupsSkeleton />}>
+                    <RecommendedMeetupsSection />
+                </Suspense>
+            )}
 
             <section aria-labelledby="proximas" className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-5 pb-[72px] pt-6">
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -116,6 +126,6 @@ export default function Home() {
                     </Button>
                 </div>
             </section>
-        </main>
+        </div>
     );
 }

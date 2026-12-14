@@ -11,7 +11,12 @@ import type { AverageRating } from "@/types/review";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { User, UserFormData, hasRole } from "@/types/user";
 import { Interest } from "@/types/interest";
+import Link from "next/link";
 import { RequireAuth } from "@/components/common/RequireAuth";
+import { PageContainer } from "@/components/common/PageContainer";
+import { LoadingState } from "@/components/common/LoadingState";
+import { ErrorState } from "@/components/common/ErrorState";
+import { getErrorMessage, HalError } from "@/lib/errors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -37,6 +42,7 @@ function UserDetail() {
     const [user, setUser] = useState<User | null>(null);
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState<unknown>(null);
     const [isEditing, setIsEditing] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -123,6 +129,7 @@ const [avatarLoadError, setAvatarLoadError] = useState(false);
                 }
             } catch (err) {
                 console.error(err);
+                if (active) setLoadError(err);
             } finally {
                 if (active) setLoading(false);
             }
@@ -183,9 +190,9 @@ const [avatarLoadError, setAvatarLoadError] = useState(false);
         setIsSaving(true);
         setErrorMessage(null);
         try {
-            const { password, ...submitData } = { ...data, showPersonalData };
-            // Password is optional on profile update: omit it so backend validation (@NotBlank) passes.
-            // Age validation is enforced by the backend; do not block the client-side submit.
+            // Omit password (optional on profile update) and send null for empty enum/date fields:
+            // the backend cannot coerce "" to `Gender`, and @NotBlank optional fields must be absent.
+            const { password, ...submitData } = { ...data, showPersonalData, gender: data.gender || null, birthDate: data.birthDate || null };
             const { errors: validationErrors } = await usersService.updateUser(userId, submitData as UserFormData);
             if (validationErrors && Object.keys(validationErrors).length > 0) {
                 setErrorMessage(Object.values(validationErrors).join(', '));
@@ -195,6 +202,7 @@ const [avatarLoadError, setAvatarLoadError] = useState(false);
                     await usersService.setUserInterests(userId, selectedInterests);
                 } catch (err) {
                     console.error('Error saving interests:', err);
+                    setErrorMessage(`Se han guardado tus datos, pero no tus intereses: ${getErrorMessage(err)}`);
                 }
 
                 // Reload user and redirect with success param
@@ -207,7 +215,7 @@ const [avatarLoadError, setAvatarLoadError] = useState(false);
                 setTimeout(() => setSuccessMessage(null), 5000);
             }
         } catch (err) {
-            setErrorMessage(err instanceof Error ? err.message : 'Error al actualizar el perfil');
+            setErrorMessage(getErrorMessage(err, 'Error al actualizar el perfil'));
         } finally {
             setIsSaving(false);
         }
@@ -215,26 +223,35 @@ const [avatarLoadError, setAvatarLoadError] = useState(false);
 
     if (loading) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-                <p>Loading...</p>
-            </div>
+            <PageContainer width="default">
+                <LoadingState label="Cargando el perfil…" />
+            </PageContainer>
         );
     }
 
     if (!user) {
+        const missing = !loadError || (loadError instanceof HalError && loadError.status === 404);
         return (
-            <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-                <p>User not found.</p>
-            </div>
+            <PageContainer width="narrow" className="py-20">
+                <ErrorState
+                    title={missing ? "No hemos encontrado este perfil" : "No se ha podido cargar el perfil"}
+                    message={missing ? "Puede que el nombre de usuario no sea correcto o que la cuenta ya no exista." : getErrorMessage(loadError)}
+                    action={<Button asChild variant="outline"><Link href="/meetups">Ver quedadas</Link></Button>}
+                />
+            </PageContainer>
         );
     }
 
+    // `/users/{id}` only links its interests; their names come from the catalogue loaded above.
+    const interestNames = availableInterests
+        .filter(interest => interest.uri && selectedInterests.includes(interest.uri))
+        .map(interest => interest.name);
     const isProfileIncomplete = !user.displayName && !user.bio && !user.city && !user.avatarUrl;
     const displayAge = user.age && canViewPersonalData ? user.age : null;
 
     return (
         <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-            <main className="flex min-h-screen w-full max-w-3xl flex-col py-16 px-16 bg-white dark:bg-black">
+            <div className="flex min-h-screen w-full max-w-3xl flex-col py-16 px-16 bg-white dark:bg-black">
                 {successMessage && (
                     <Alert className="w-full mb-6 border-green-200 bg-green-50 dark:bg-green-900/20">
                         <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400" />
@@ -360,11 +377,11 @@ const [avatarLoadError, setAvatarLoadError] = useState(false);
                             <h2 className="text-lg font-semibold mb-3">Valoraciones como organizador</h2>
                             <RatingSummary average={averageRating} />
                         </div>
-                        {user.interests && user.interests.length > 0 && (
+                        {interestNames.length > 0 && (
                             <div>
                                 <p className="text-gray-700 dark:text-gray-300 font-semibold mb-2">Intereses:</p>
                                 <div className="flex flex-wrap gap-2">
-                                    {user.interests.map((interest) => (
+                                    {interestNames.map((interest) => (
                                         <span
                                             key={interest}
                                             className="px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded-full text-sm"
@@ -584,7 +601,7 @@ const [avatarLoadError, setAvatarLoadError] = useState(false);
                         </div>
                     </form>
                 )}
-            </main>
+            </div>
         </div>
     );
 }

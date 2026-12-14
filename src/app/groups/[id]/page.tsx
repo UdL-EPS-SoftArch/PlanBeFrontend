@@ -109,6 +109,9 @@ export default async function GroupDetailPage({
                         {viewerIsMember && (
                             <LeaveGroupButton groupId={id} viewerUsername={user.username} />
                         )}
+                        {viewerHasPending && (
+                            <Badge variant="warning" data-testid="membership-pending">Solicitud pendiente</Badge>
+                        )}
                         {!viewerIsMember && !viewerHasPending && (
                             <JoinGroupButton groupId={id} viewerUsername={user.username} />
                         )}

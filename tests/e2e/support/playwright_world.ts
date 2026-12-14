@@ -26,6 +26,8 @@ declare global {
       notificationUser?: string;
       /** A third user used by participation scenarios (holds a spot or waits for one). */
       otherUsername?: string;
+      /** Comma separated paths checked by the responsive scenarios. */
+      checkedPages?: string;
     }
   }
 }

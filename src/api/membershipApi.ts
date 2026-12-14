@@ -3,6 +3,7 @@ import { deleteHal, getEmbedded, getHal, getNextPage, getPage, mergeHal, patchHa
 import type { AuthProvider } from "@/lib/authProvider";
 import type { HalPage } from "@/types/hal";
 import type { Membership, MembershipEntity, GroupRole, MembershipStatus } from "@/types/membership";
+import { memberUsername } from "@/types/membership";
 
 /**
  * HAL service for memberships.
@@ -13,9 +14,7 @@ import type { Membership, MembershipEntity, GroupRole, MembershipStatus } from "
  * - GET /memberships/{id}
  * - PATCH /memberships/{id}
  * - DELETE /memberships/{id}
- * - GET /memberships/search/findByGroupId?group=...
- * - GET /memberships/search/findByMember?member=...
- * - GET /memberships/search/findByGroupAndMember?group=...&member=...
+ * - GET /memberships/search/findByGroupId?groupId=... (the only search the backend exports)
  */
 export class MembershipService {
     constructor(private authProvider: AuthProvider) {
@@ -64,24 +63,20 @@ export class MembershipService {
         await deleteHal(`/memberships/${id}`, this.authProvider);
     }
 
-    /** `GET /memberships/search/findByGroupId?group=...` */
+    /**
+     * `GET /memberships/search/findByGroupId?groupId=...`. The parameter must be `groupId`: with any
+     * other name Spring Data REST ignores the filter and pages through every group's memberships.
+     */
     async findByGroupId(group: string | number): Promise<Membership[]> {
         // Spring Data REST expects the group as a HAL URI (e.g. /groups/42), not a bare id.
         const groupUri = String(group).startsWith("/groups/") ? String(group) : `/groups/${group}`;
-        const path = withQuery("/memberships/search/findByGroupId", { group: groupUri });
+        const path = withQuery("/memberships/search/findByGroupId", { groupId: groupUri, size: 100 });
         return this.readMemberships(await getHal(path, this.authProvider));
     }
 
-    /** `GET /memberships/search/findByMember?member=...` */
-    async findByMember(member: string): Promise<Membership[]> {
-        const path = withQuery("/memberships/search/findByMember", { member });
-        return this.readMemberships(await getHal(path, this.authProvider));
-    }
-
-    /** `GET /memberships/search/findByGroupAndMember?group=...&member=...` */
+    /** The memberships of one user in a group (the backend exports no search by member). */
     async findByGroupAndMember(group: string | number, member: string): Promise<Membership[]> {
-        const path = withQuery("/memberships/search/findByGroupAndMember", { group, member });
-        return this.readMemberships(await getHal(path, this.authProvider));
+        return (await this.findByGroupId(group)).filter(m => memberUsername(m.member) === member);
     }
 
     /** Get active memberships for a group (filters by ACTIVE status). */
@@ -143,7 +138,7 @@ export class MembershipService {
     }
 
     /** Extracts the membership id from its HAL self link when `id` is absent from embedded resources. */
-    static extractMembershipId(m: Resource & { original(): any }): string | number | undefined {
+    static extractMembershipId(m: Resource & { original(): Record<string, unknown> }): string | number | undefined {
         const original = m.original();
         if (original.id) return original.id;
         const selfHref = m.link("self")?.href;

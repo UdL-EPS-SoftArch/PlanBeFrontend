@@ -5,7 +5,7 @@ Feature: Edit basic profile fields
   So that my profile is up to date with my current details
 
   Background:
-    Given I am logged in as "demo"
+    Given I am logged in as a user with a filled-in profile
     And I am on the profile page
 
   Scenario: View current basic profile information

@@ -1,50 +1,13 @@
-import { getHal, mergeHal, mergeHalArray, postHal, patchHal, withQuery } from "./halClient";
+import { deleteHal, getHal, mergeHal, mergeHalArray, postHal, patchHal, putUriList, withQuery } from "./halClient";
 import type { AuthProvider } from "@/lib/authProvider";
-import { HalError } from "@/lib/errors";
+import { getErrorMessage, HalError } from "@/lib/errors";
 import { User, UserValidationErrors, FieldError, UserFormData } from "@/types/user";
 import halfred, { Resource } from "halfred";
 
-async function putHal(url: string, body: string, authProvider: AuthProvider, contentType: string = 'application/json'): Promise<Resource | null> {
-    const auth = await authProvider.getAuth();
-    if (!auth) throw new Error('Not authenticated');
-
-    const response = await fetch(url, {
-        method: 'PUT',
-        headers: {
-            'Authorization': auth,
-            'Content-Type': contentType,
-            'Accept': 'application/hal+json',
-        },
-        body,
-    });
-
-    if (!response.ok) {
-        const text = await response.text();
-        throw new Error(`HTTP ${response.status}: ${text}`);
-    }
-
-    const text = await response.text();
-    return text ? halfred.parse(JSON.parse(text)) : null;
-}
-
-async function deleteHal(url: string, authProvider: AuthProvider): Promise<void> {
-    const auth = await authProvider.getAuth();
-    if (!auth) throw new Error('Not authenticated');
-
-    const response = await fetch(url, {
-        method: 'DELETE',
-        headers: {
-            'Authorization': auth,
-            'Accept': 'application/hal+json',
-        },
-    });
-
-    if (!response.ok) {
-        const text = await response.text();
-        throw new Error(`HTTP ${response.status}: ${text}`);
-    }
-    // 204 is success for DELETE, no body expected
-}
+/** Properties of `PATCH /users/{id}` whose validation errors the profile form shows. */
+const USER_FIELD_ERRORS = {
+    email: true, displayName: true, bio: true, city: true, birthDate: true, age: true, gender: true, interests: true,
+} as const;
 
 export class UsersService {
     constructor(private authProvider: AuthProvider) {
@@ -83,47 +46,19 @@ export class UsersService {
         }
     }
 
+    /**
+     * `POST /users`. Backend errors are thrown as `HalError` (400 with `fieldErrors`, 409 for a
+     * taken username, …) so the registration form can map them onto its fields or show the message.
+     */
     async createUser(user: UserFormData): Promise<{ user: User; errors?: UserValidationErrors }> {
-        try {
-            const resource = await postHal('/users', user, this.authProvider);
-            const merged = mergeHal<User>(resource ?? halfred.parse({})) as User;
-
-            // Extract validation errors from response body if any
-            const errors: UserValidationErrors = {};
-            if ('fieldErrors' in resource && resource.fieldErrors) {
-                const fieldErrors: FieldError[] = (resource as any).fieldErrors || [];
-                for (const fe of fieldErrors) {
-                    if (fe.property === 'email') errors.email = fe.message;
-                    if (fe.property === 'displayName') errors.displayName = fe.message;
-                    if (fe.property === 'bio') errors.bio = fe.message;
-                    if (fe.property === 'city') errors.city = fe.message;
-                    if (fe.property === 'birthDate') errors.birthDate = fe.message;
-                    if (fe.property === 'age') errors.age = fe.message;
-                    if (fe.property === 'gender') errors.gender = fe.message;
-                    if (fe.property === 'interests') errors.interests = fe.message as string;
-                }
-            }
-
-            return { user: merged, errors };
-        } catch (error: any) {
-            if (error instanceof HalError) {
-                const errors: UserValidationErrors = {};
-                for (const fe of error.fieldErrors) {
-                    if (fe.property === 'email') errors.email = fe.message;
-                    if (fe.property === 'displayName') errors.displayName = fe.message;
-                    if (fe.property === 'bio') errors.bio = fe.message;
-                    if (fe.property === 'city') errors.city = fe.message;
-                    if (fe.property === 'birthDate') errors.birthDate = fe.message;
-                    if (fe.property === 'age') errors.age = fe.message;
-                    if (fe.property === 'gender') errors.gender = fe.message;
-                    if (fe.property === 'interests') errors.interests = fe.message as string;
-                }
-                return { user: halfred.parse({}) as User, errors };
-            }
-            throw error;
-        }
+        const resource = await postHal('/users', user, this.authProvider);
+        return { user: mergeHal<User>(resource ?? halfred.parse({})) as User };
     }
 
+    /**
+     * `PATCH /users/{id}`. A 400 with field errors comes back as `errors` (keyed by property) so the
+     * form can show them; any other failure (400 without fields, 403, 5xx) is thrown as `HalError`.
+     */
     async updateUser(id: string, user: UserFormData): Promise<{ user: User; errors?: UserValidationErrors }> {
         try {
             // Strip empty-string / undefined fields so optional backend validation (@NotBlank) passes.
@@ -164,20 +99,15 @@ export class UsersService {
             }
 
             return { user: merged, errors };
-        } catch (error: any) {
+        } catch (error: unknown) {
             if (error instanceof HalError) {
                 const errors: UserValidationErrors = {};
                 for (const fe of error.fieldErrors) {
-                    if (fe.property === 'email') errors.email = fe.message;
-                    if (fe.property === 'displayName') errors.displayName = fe.message;
-                    if (fe.property === 'bio') errors.bio = fe.message;
-                    if (fe.property === 'city') errors.city = fe.message;
-                    if (fe.property === 'birthDate') errors.birthDate = fe.message;
-                    if (fe.property === 'age') errors.age = fe.message;
-                    if (fe.property === 'gender') errors.gender = fe.message;
-                    if (fe.property === 'interests') errors.interests = fe.message as string;
+                    if (fe.property && fe.property in USER_FIELD_ERRORS) {
+                        errors[fe.property as keyof UserValidationErrors] = fe.message;
+                    }
                 }
-                return { user: halfred.parse({}) as User, errors };
+                if (Object.keys(errors).length > 0) return { user: halfred.parse({}) as User, errors };
             }
             throw error;
         }
@@ -190,11 +120,11 @@ export class UsersService {
         try {
             await patchHal(`/users/${userId}`, { password: newPassword }, this.authProvider);
             return { success: true };
-        } catch (error: any) {
+        } catch (error: unknown) {
             if (error instanceof HalError) {
                 return { success: false, error: error.message || "Error en la contraseña" };
             }
-            return { success: false, error: error.message || "Error desconocido" };
+            return { success: false, error: getErrorMessage(error, "Error desconocido") };
         }
     }
 
@@ -202,7 +132,9 @@ export class UsersService {
         try {
             const resource = await getHal(`/users/${userId}/interests`, this.authProvider);
             const interests = resource.embeddedArray('interests') || [];
-            return interests.map((interest: any) => interest.uri || interest.link('self')?.href || '').filter(Boolean);
+            return interests
+                .map((interest: Resource) => (interest.original() as { uri?: string }).uri || interest.link('self')?.href || '')
+                .filter(Boolean);
         } catch (error) {
             console.error('Error loading user interests:', error);
             return [];
@@ -210,8 +142,7 @@ export class UsersService {
     }
 
     async setUserInterests(userId: string, interestUris: string[]): Promise<void> {
-        const textUriList = interestUris.join('\n');
-        await putHal(`/users/${userId}/interests`, textUriList, this.authProvider, 'text/uri-list');
+        await putUriList(`/users/${userId}/interests`, interestUris, this.authProvider);
     }
 
     async removeUserInterest(userId: string, interestId: string): Promise<void> {

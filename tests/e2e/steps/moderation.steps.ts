@@ -1,23 +1,20 @@
 import { Given, When, Then } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
-import { request, type APIRequestContext, type Page } from 'playwright';
+import type { Page } from 'playwright';
 import {
-  API_BASE_URL,
   WEB_BASE_URL,
+  asAdmin,
   asUser,
   createUser,
   createdId,
   signInAs,
+  signInAsAdmin,
   unique,
 } from '../support/fixtures.ts';
 
 // Reused steps: "a public meetup created by a test user", "a second test user",
 // "I open the meetup detail page as the …", "I should see the meetup details" (meetup-detail.steps.ts),
 // "a finished public meetup …", "the visitor has …" (reviews.steps.ts), "I reload the page" (meetups.steps.ts).
-
-/** Development ADMIN seeded by the backend with the `dev`/`test` profiles (DBInitialization). */
-const ADMIN_USERNAME = process.env.E2E_ADMIN_USERNAME ?? 'admin';
-const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? 'password';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -35,30 +32,6 @@ declare global {
 
 type ReportJson = { uri?: string; targetUri: string; reason: string; status: string };
 
-function adminHeader(): string {
-  return `Basic ${Buffer.from(`${ADMIN_USERNAME}:${ADMIN_PASSWORD}`).toString('base64')}`;
-}
-
-async function signInAsAdmin(page: Page): Promise<void> {
-  await page.context().addCookies([{
-    name: 'MYAPP_AUTH',
-    value: encodeURIComponent(adminHeader()),
-    url: WEB_BASE_URL,
-    sameSite: 'Strict',
-  }]);
-}
-
-async function asAdmin<T>(fn: (api: APIRequestContext) => Promise<T>): Promise<T> {
-  const api = await request.newContext({
-    baseURL: API_BASE_URL,
-    extraHTTPHeaders: { Authorization: adminHeader(), Accept: 'application/hal+json', 'Content-Type': 'application/json' },
-  });
-  try {
-    return await fn(api);
-  } finally {
-    await api.dispose();
-  }
-}
 
 /** Reports created by `username` (the backend only returns the caller's own reports). */
 async function reportsOf(username: string): Promise<ReportJson[]> {

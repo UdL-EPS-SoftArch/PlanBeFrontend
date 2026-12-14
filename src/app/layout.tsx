@@ -34,11 +34,18 @@ export default function RootLayout({
     return (
         <html lang="es">
             <body suppressHydrationWarning className={`${inter.variable} ${spaceGrotesk.variable} flex min-h-screen flex-col`}>
+                <a
+                    href="#contenido"
+                    className="sr-only rounded-lg bg-primary px-4 py-2.5 font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
+                    Saltar al contenido
+                </a>
                 <AuthProvider>
                     <Navbar />
-                    <div className="flex flex-1 flex-col">
+                    {/* Target of the skip link: focusable so keyboard users land inside the page, not on the navbar. */}
+                    <main id="contenido" tabIndex={-1} className="flex flex-1 flex-col focus:outline-none">
                         {children}
-                    </div>
+                    </main>
                     <Footer />
                 </AuthProvider>
                 <Toaster richColors position="top-center" />
