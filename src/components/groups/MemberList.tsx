@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useRouter } from "next/navigation";
 import { getErrorMessage } from "@/lib/errors";
 import type { Membership, MembershipStatus, GroupRole } from "@/types/membership";
-import { isActiveMembership, managesGroup, memberUsername } from "@/types/membership";
+import { isActiveMembership, managesGroup, memberMatchesUsername, memberUsername } from "@/types/membership";
 import { userInitials } from "@/types/user";
 
 interface MemberListProps {
@@ -64,12 +64,13 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
     const router = useRouter();
     const [error, setError] = useState<string | null>(null);
     const [busyMembershipId, setBusyMembershipId] = useState<string | number | null>(null);
+    const [membershipsLocal, setMembershipsLocal] = useState<Membership[]>(memberships);
 
-    const activeMembers = memberships.filter((m) => isActiveMembership(m.status));
-    const pendingRequests = memberships.filter((m) => m.status === "PENDING");
+    const activeMembers = membershipsLocal.filter((m) => isActiveMembership(m.status));
+    const pendingRequests = membershipsLocal.filter((m) => m.status === "PENDING");
 
     const viewerMembership = memberships.find(
-        (m) => memberUsername(m.member) === viewerUsername && isActiveMembership(m.status),
+        (m) => memberMatchesUsername(m.member, viewerUsername) && isActiveMembership(m.status),
     );
     const viewerIsAdmin = viewerMembership?.role === "ADMIN";
 
@@ -81,6 +82,10 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
         try {
             const service = new MembershipService(clientAuthProvider());
             await service.updateMembership(membershipId, { role: newRole });
+            // Update local state immediately so the UI reflects the change before router.refresh() lands.
+            setMembershipsLocal((prev) => prev.map((m) =>
+                m.id === membershipId ? { ...m, role: newRole } : m
+            ));
             await router.refresh();
         } catch (err) {
             setError(getErrorMessage(err));
@@ -95,6 +100,8 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
         try {
             const service = new MembershipService(clientAuthProvider());
             await service.deleteMembership(membershipId);
+            // Remove from local state immediately so the UI updates before router.refresh() lands.
+            setMembershipsLocal((prev) => prev.filter((m) => m.id !== membershipId));
             await router.refresh();
         } catch (err) {
             setError(getErrorMessage(err));
@@ -109,6 +116,10 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
         try {
             const service = new MembershipService(clientAuthProvider());
             await service.updateMembership(membershipId, { status: "ACTIVE" });
+            // Update local state immediately so pending → active is reflected before router.refresh().
+            setMembershipsLocal((prev) => prev.map((m) =>
+                m.id === membershipId ? { ...m, status: "ACTIVE" } : m
+            ));
             await router.refresh();
         } catch (err) {
             setError(getErrorMessage(err));
@@ -123,6 +134,8 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
         try {
             const service = new MembershipService(clientAuthProvider());
             await service.deleteMembership(membershipId);
+            // Remove from local state immediately so the request disappears before router.refresh().
+            setMembershipsLocal((prev) => prev.filter((m) => m.id !== membershipId));
             await router.refresh();
         } catch (err) {
             setError(getErrorMessage(err));
@@ -132,8 +145,12 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
     }
 
     function renderMember(membership: Membership, isPending: boolean) {
-        const memberName = memberUsername(membership.member) ?? membership.member ?? "Usuario desconocido";
-        const isViewer = memberName === viewerUsername;
+        // member may be a bare username, /users/{username}, or an unresolved /memberships/{id}/member link.
+        // memberMatchesUsername handles all cases for matching; for display we fall back to the raw
+        // member value if the username cannot be resolved.
+        const resolvedName = memberUsername(membership.member) ?? "";
+        const memberName = (resolvedName || membership.member) ?? "Usuario desconocido";
+        const isViewer = resolvedName ? resolvedName === viewerUsername : memberMatchesUsername(membership.member, viewerUsername);
         const currentRole = membership.role ?? "MEMBER";
         const canChangeRole = canManage;
 
@@ -154,11 +171,9 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
                             <Badge variant={getRoleVariant(currentRole)} data-testid={`member-role-${memberName}`}>
                                 {currentRole}
                             </Badge>
-                            {!isPending && (
-                                <Badge variant={getStatusVariant(membership.status)} data-testid={`member-status-${memberName}`}>
-                                    {membership.status}
-                                </Badge>
-                            )}
+                            <Badge variant={getStatusVariant(membership.status)} data-testid={`member-status-${memberName}`}>
+                                {membership.status}
+                            </Badge>
                         </div>
                     </div>
                 </div>
@@ -212,7 +227,7 @@ export function MemberList({ groupId, memberships, viewerUsername, viewerIsOwner
                                     </Button>
                                 }
                                 title="Expulsar miembro"
-                                description={`¿Estás seguro de que quieres expulsar a ${memberName}? Esta acción no se puede deshacer.`}
+                                description="¿Estás seguro de que quieres expulsar a este miembro? Esta acción no se puede deshacer."
                                 onConfirm={() => removeMember(membership.id!)}
                             />
                         )}

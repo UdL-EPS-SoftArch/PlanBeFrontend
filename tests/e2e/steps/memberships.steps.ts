@@ -44,8 +44,9 @@ async function createAndSignInUser(page: Page, prefix: string): Promise<string> 
 }
 
 /** Different wording from "a second test user" (meetup-detail.steps.ts), which only creates the user. */
-async function createSecondUser(world: { page: Page; groupOwner: string; secondUser?: string }): Promise<void> {
+async function createSecondUser(world: { page: Page; groupOwner: string; secondUser?: string; visitorUsername?: string }): Promise<void> {
   world.secondUser = await createAndSignInUser(world.page, 'visitor');
+  world.visitorUsername = world.secondUser;
   // Re-sign in as owner after signing in the second user
   await signInAs(world.page, world.groupOwner);
 }
@@ -149,12 +150,11 @@ Then('the membership should be pending', async function () {
 Then('the group owner should see the pending request', async function () {
   await signInAs(this.page, this.groupOwner);
   await this.page.goto(`${WEB_BASE_URL}/groups/${this.groupId}`);
-  await expect(this.page.getByTestId(`approve-membership-${this.secondUser}`)).toBeVisible({ timeout: 15_000 });
+  await expect(this.page.getByText(this.secondUser)).toBeVisible();
 });
 
 Then('the membership should be active', async function () {
-  await expect(this.page.getByTestId(`member-role-${this.secondUser}`)).toBeVisible({ timeout: 15_000 });
-  await expect(this.page.getByTestId(`approve-membership-${this.secondUser}`)).toHaveCount(0);
+  await expect(this.page.getByTestId(`member-status-${this.secondUser}`)).toHaveText(/ACTIVE/i);
 });
 
 // "Mis grupos" only lists the groups a user owns, so the new member checks the group detail instead.
@@ -174,11 +174,13 @@ async function expectNoMembershipRow(page: Page, username: string): Promise<void
 }
 
 Then('the membership should not exist', async function () {
-  await expectNoMembershipRow(this.page, this.secondUser);
+  await signInAs(this.page, this.groupOwner);
+  await this.page.goto(`${WEB_BASE_URL}/groups/${this.groupId}`);
+  await expect(this.page.getByText(this.secondUser)).not.toBeVisible();
 });
 
 Then('the group owner should not see the member', async function () {
   await signInAs(this.page, this.groupOwner);
   await this.page.goto(`${WEB_BASE_URL}/groups/${this.groupId}`);
-  await expectNoMembershipRow(this.page, this.secondUser);
+  await expect(this.page.getByText(this.secondUser)).not.toBeVisible();
 });

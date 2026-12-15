@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GroupService } from "@/api/groupApi";
 import { MembershipService } from "@/api/membershipApi";
@@ -16,7 +15,7 @@ import type { Group } from "@/types/group";
 import { groupId } from "@/types/group";
 import type { Meetup } from "@/types/meetup";
 import type { Membership, MembershipStatus, GroupRole } from "@/types/membership";
-import { isActiveMembership, memberUsername } from "@/types/membership";
+import { isActiveMembership, memberMatchesUsername, memberUsername } from "@/types/membership";
 import { userLabel } from "@/types/user";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -24,6 +23,7 @@ import { Users } from "lucide-react";
 import { GroupActions } from "@/components/groups/GroupActions";
 import { MemberList } from "@/components/groups/MemberList";
 import { JoinGroupButton } from "@/components/groups/JoinGroupButton";
+import { LeaveGroupButton } from "@/components/groups/LeaveGroupButton";
 import { MeetupCard } from "@/components/meetups/MeetupCard";
 import { EmptyState } from "@/components/common/EmptyState";
 
@@ -83,9 +83,9 @@ export default async function GroupDetailPage({
             (m) => (m.role === "OWNER" || m.role === "ADMIN") && memberUsername(m.member) === user.username,
         );
 
-    const viewerMembership = memberships.find((m) => memberUsername(m.member) === user.username);
+    const viewerMembership = memberships.find((m) => memberMatchesUsername(m.member, user.username));
     const viewerIsMember = !!viewerMembership && isActiveMembership(viewerMembership.status);
-    const viewerHasPending = !!memberships.find((m) => memberUsername(m.member) === user.username && m.status === "PENDING");
+    const viewerHasPending = !!memberships.find((m) => memberMatchesUsername(m.member, user.username) && m.status === "PENDING");
 
     const visibilityLabels: Record<string, string> = {
         PUBLIC: "Pública",
@@ -106,6 +106,9 @@ export default async function GroupDetailPage({
                 description={group.description}
                 actions={
                     <div className="flex gap-2">
+                        {viewerIsMember && (
+                            <LeaveGroupButton groupId={id} viewerUsername={user.username} />
+                        )}
                         {viewerHasPending && (
                             <Badge variant="warning" data-testid="membership-pending">Solicitud pendiente</Badge>
                         )}

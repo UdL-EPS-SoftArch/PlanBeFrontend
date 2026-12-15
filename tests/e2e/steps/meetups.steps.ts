@@ -12,8 +12,7 @@ Then('I should see the meetup filters', async function () {
 });
 
 Then('I should see the pagination summary', async function () {
-  // While the list streams in, React keeps a hidden copy of the new content for a moment.
-  await expect(this.page.getByText(/Página \d+ de \d+/).filter({ visible: true })).toBeVisible();
+  await expect(this.page.getByTestId('pagination-summary').first()).toBeVisible();
 });
 
 Then('I should see the meetup list or a clear empty message', async function () {

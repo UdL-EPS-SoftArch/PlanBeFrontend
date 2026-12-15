@@ -66,6 +66,7 @@ function UserDetail() {
     });
 
     const [showPersonalData, setShowPersonalData] = useState(user?.showPersonalData ?? true);
+const [avatarLoadError, setAvatarLoadError] = useState(false);
 
     const birthDate = watch('birthDate');
 
@@ -185,26 +186,14 @@ function UserDetail() {
     const canViewPersonalData = user?.showPersonalData !== false || canEdit;
 
     const onSubmit = async (data: UserFormData) => {
-        // Validate age before submitting
-        if (data.birthDate) {
-            const age = calculateAge(data.birthDate);
-            if (age !== null && age < 18) {
-                setErrorMessage('Debes tener al menos 18 años para registrarte.');
-                return;
-            }
-        }
 
         setIsSaving(true);
         setErrorMessage(null);
         try {
-            // Optional enum/date fields must be sent as null, not "": the backend cannot coerce "" to `Gender`.
-            const submitData = {
-                ...data,
-                gender: data.gender || null,
-                birthDate: data.birthDate || null,
-                showPersonalData,
-            } as unknown as UserFormData;
-            const { errors: validationErrors } = await usersService.updateUser(userId, submitData);
+            // Omit password (optional on profile update) and send null for empty enum/date fields:
+            // the backend cannot coerce "" to `Gender`, and @NotBlank optional fields must be absent.
+            const { password, ...submitData } = { ...data, showPersonalData, gender: data.gender || null, birthDate: data.birthDate || null };
+            const { errors: validationErrors } = await usersService.updateUser(userId, submitData as UserFormData);
             if (validationErrors && Object.keys(validationErrors).length > 0) {
                 setErrorMessage(Object.values(validationErrors).join(', '));
             } else {
@@ -303,8 +292,14 @@ function UserDetail() {
                                     className="h-24 w-24 rounded-full object-cover"
                                     onError={(e) => {
                                         (e.target as HTMLImageElement).style.display = 'none';
+                                        setAvatarLoadError(true);
                                     }}
                                 />
+                                {avatarLoadError && (
+                                    <div className="h-24 w-24 rounded-full bg-gray-300 dark:bg-gray-700 flex items-center justify-center">
+                                        <span className="text-gray-600 dark:text-gray-400">No avatar</span>
+                                    </div>
+                                )}
                             </div>
                         ) : (
                             <div data-testid="profile-avatar" className="h-24 w-24 rounded-full bg-gray-300 dark:bg-gray-700 flex items-center justify-center">
@@ -344,22 +339,18 @@ function UserDetail() {
                         )}
 
                         {/* Bio */}
-                        {user.bio && (
-                            <div>
-                                <p className="text-gray-700 dark:text-gray-300">
-                                    <strong>Bio:</strong> <span data-testid="profile-bio">{user.bio}</span>
-                                </p>
-                            </div>
-                        )}
+                        <div>
+                            <p className="text-gray-700 dark:text-gray-300">
+                                <strong>Bio:</strong> <span data-testid="profile-bio">{user.bio ?? ''}</span>
+                            </p>
+                        </div>
 
                         {/* City */}
-                        {user.city && (
-                            <div>
-                                <p className="text-gray-700 dark:text-gray-300">
-                                    <strong>City:</strong> <span data-testid="profile-city">{user.city}</span>
-                                </p>
-                            </div>
-                        )}
+                        <div>
+                            <p className="text-gray-700 dark:text-gray-300">
+                                <strong>City:</strong> <span data-testid="profile-city">{user.city ?? ''}</span>
+                            </p>
+                        </div>
 
                         {/* Age (only if visible) */}
                         {displayAge !== null && (
@@ -591,7 +582,7 @@ function UserDetail() {
                             <Button
                                 type="submit"
                                 data-testid="submit-profile"
-                                disabled={isSaving || ageError !== null}
+                                disabled={isSaving}
                             >
                                 {isSaving ? 'Guardando...' : 'Guardar Cambios'}
                             </Button>

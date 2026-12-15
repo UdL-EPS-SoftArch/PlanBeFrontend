@@ -34,6 +34,7 @@ import { MeetupActions } from "./MeetupActions";
 import { MeetupStatusBadge } from "./MeetupCard";
 import { ParticipationStatusBadge } from "@/components/participation/ParticipationBadge";
 import { LocationDisplay } from "@/components/locations/LocationDisplay";
+import { MeetupChatSection } from "./MeetupChatSection";
 
 const TIME_ZONE = "Europe/Madrid";
 
@@ -286,13 +287,10 @@ export function MeetupDetail({
                             viewerUsername={commentViewer?.username}
                         />
                     </section>
-                    <Placeholder
-                        id="chat"
-                        title="Chat"
-                        description={permissions.canChat
-                            ? "El chat estará disponible aquí para las personas con plaza confirmada."
-                            : "El chat se abre solo para las personas con plaza confirmada."}
-                        icon={<MessageSquare />}
+                    <MeetupChatSection
+                        meetupId={meetupId}
+                        permissions={permissions}
+                        currentUserUsername={commentViewer?.username}
                     />
                 </div>
 

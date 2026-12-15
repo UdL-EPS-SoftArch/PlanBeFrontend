@@ -143,5 +143,9 @@ When(/^I edit my review to (\d+) stars and text "([^"]*)"$/, async function (sta
 Then(/^I should see my review with (\d+) stars$/, async function (stars: string) {
   const myReview = this.page.getByTestId('my-review');
   await expect(myReview).toBeVisible({ timeout: 15_000 });
-  await expect(myReview.getByText(`${stars}/5`)).toBeVisible();
+  // Poll because ReviewForm calls router.refresh() after saving, which can race with the DOM update.
+  await expect.poll(async () => {
+    const content = await myReview.textContent();
+    return content?.includes(`${stars}/5`) ?? false;
+  }, { timeout: 15_000, message: `Expected review to show ${stars}/5 stars` }).toBe(true);
 });

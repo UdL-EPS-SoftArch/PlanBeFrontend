@@ -73,7 +73,9 @@ When('I clear the bio field', async function () {
 
 When('I submit the profile form', async function () {
   await this.page.click('[data-testid="submit-profile"]');
+  await expect(this.page.locator('[data-testid="success-message"]')).toBeVisible({ timeout: 10_000 });
   await expect(this.page.getByTestId('profile-form')).toBeHidden({ timeout: 15_000 });
+  await this.page.waitForURL(`**/users/${this.profileUser}`, { timeout: 15_000 });
 });
 
 Then(/^I should see "([^"]*)" as display name$/, async function (displayName: string) {

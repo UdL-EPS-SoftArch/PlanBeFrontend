@@ -61,11 +61,46 @@ export class UsersService {
      */
     async updateUser(id: string, user: UserFormData): Promise<{ user: User; errors?: UserValidationErrors }> {
         try {
-            const resource = await patchHal(`/users/${id}`, user, this.authProvider);
-            if (!resource) throw new Error("No response from server");
-            return { user: mergeHal<User>(resource) };
+            // Strip empty-string / undefined fields so optional backend validation (@NotBlank) passes.
+            const cleanUser: Record<string, unknown> = {};
+            for (const [key, value] of Object.entries(user)) {
+                if (value !== '' && value !== undefined && value !== null) {
+                    cleanUser[key] = value;
+                }
+            }
+            const resource = await patchHal(`/users/${id}`, cleanUser, this.authProvider);
+            let merged: User;
+            if (!resource) {
+                // Backend returned 204 No Content: re-fetch the updated user.
+                try {
+                    merged = await this.getUserById(id);
+                } catch {
+                    // If we can't read it back, the update still succeeded (204). Build a minimal user.
+                    merged = halfred.parse({}) as User;
+                }
+            } else {
+                merged = mergeHal<User>(resource);
+            }
+
+            // Extract validation errors from response body if any
+            const errors: UserValidationErrors = {};
+            if (resource && 'fieldErrors' in resource && resource.fieldErrors) {
+                const fieldErrors: FieldError[] = (resource as any).fieldErrors || [];
+                for (const fe of fieldErrors) {
+                    if (fe.property === 'email') errors.email = fe.message;
+                    if (fe.property === 'displayName') errors.displayName = fe.message;
+                    if (fe.property === 'bio') errors.bio = fe.message;
+                    if (fe.property === 'city') errors.city = fe.message;
+                    if (fe.property === 'birthDate') errors.birthDate = fe.message;
+                    if (fe.property === 'age') errors.age = fe.message;
+                    if (fe.property === 'gender') errors.gender = fe.message;
+                    if (fe.property === 'interests') errors.interests = fe.message as string;
+                }
+            }
+
+            return { user: merged, errors };
         } catch (error: unknown) {
-            if (error instanceof HalError && error.fieldErrors.length > 0) {
+            if (error instanceof HalError) {
                 const errors: UserValidationErrors = {};
                 for (const fe of error.fieldErrors) {
                     if (fe.property && fe.property in USER_FIELD_ERRORS) {

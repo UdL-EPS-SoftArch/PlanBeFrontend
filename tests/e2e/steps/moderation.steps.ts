@@ -123,7 +123,7 @@ When('I open my blocked users page', async function () {
 When('I open the moderation panel as ADMIN', async function () {
   await signInAsAdmin(this.page);
   await this.page.goto(`${WEB_BASE_URL}/admin/reports`);
-  await expect(this.page.getByRole('heading', { level: 1 })).toHaveText('Moderación');
+  await expect(this.page.getByTestId('moderation-heading')).toHaveText('Moderación');
 });
 
 When('I open the moderation panel as a regular user', async function () {

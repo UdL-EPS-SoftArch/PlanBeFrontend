@@ -29,15 +29,17 @@ export class MembershipService {
         return getPage<MembershipEntity>("/memberships", "memberships", this.authProvider, { page, size });
     }
 
-    /** Follows HAL `next` links to build a full list. */
+    /** Follows HAL `next` links to build a full list. Each page is processed through `readMemberships`
+     * so that `member` HAL links are resolved to actual usernames and membership ids are extracted
+     * from self links. */
     async getAllMemberships(maxPages = 20): Promise<Membership[]> {
-        let current = await this.getMembershipsPage(0, 100);
-        const all = [...current.items];
-        while (current.links.next && maxPages > 1) {
-            const next = await getNextPage<MembershipEntity>(current, this.authProvider);
-            if (!next) break;
-            current = next;
-            all.push(...next.items);
+        let resource = await getHal("/memberships?page=0&size=100", this.authProvider);
+        let all = await this.readMemberships(resource);
+        while (maxPages > 1) {
+            const nextHref = resource.link("next")?.href;
+            if (!nextHref) break;
+            resource = await getHal(nextHref, this.authProvider);
+            all.push(...(await this.readMemberships(resource)));
             maxPages--;
         }
         return all;
@@ -66,7 +68,9 @@ export class MembershipService {
      * other name Spring Data REST ignores the filter and pages through every group's memberships.
      */
     async findByGroupId(group: string | number): Promise<Membership[]> {
-        const path = withQuery("/memberships/search/findByGroupId", { groupId: group, size: 100 });
+        // Spring Data REST expects the group as a HAL URI (e.g. /groups/42), not a bare id.
+        const groupUri = String(group).startsWith("/groups/") ? String(group) : `/groups/${group}`;
+        const path = withQuery("/memberships/search/findByGroupId", { groupId: groupUri, size: 100 });
         return this.readMemberships(await getHal(path, this.authProvider));
     }
 
@@ -89,8 +93,10 @@ export class MembershipService {
 
     /** Check if a user is a member of a group with a specific role or higher. */
     async hasRoleInGroup(member: string, group: string | number, requiredRole: GroupRole): Promise<boolean> {
-        const memberships = await this.findByGroupAndMember(group, member);
-        const active = memberships.find(m => m.status === "ACTIVE");
+        const memberships = await this.findByGroupId(group);
+        const active = memberships.find(
+            (m) => m.status === "ACTIVE" && (m.member ?? "").endsWith(`/${member}`),
+        );
         if (!active || !active.role) return false;
 
         const roleHierarchy: Record<GroupRole, number> = {
@@ -112,7 +118,7 @@ export class MembershipService {
             // `member` may be a HAL link path like `/memberships/{id}/member` or an absolute URL
             // rather than a bare username. Follow it to get the actual user's username.
             const memberLink = m.link("member")?.href ?? member;
-            if (memberLink && (memberLink.startsWith("http") || memberLink.startsWith("/memberships/"))) {
+            if (memberLink && (memberLink.startsWith("http") || memberLink.startsWith("/memberships/") || memberLink.startsWith("/users/"))) {
                 try {
                     const userResource = await getHal(memberLink, this.authProvider);
                     member = (userResource.original() as { username?: string }).username ?? member;
