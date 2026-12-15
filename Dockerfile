@@ -16,6 +16,11 @@ RUN npm ci
 # Copy the rest of the application
 COPY . .
 
+# NEXT_PUBLIC_* variables are inlined into the browser bundle at build time,
+# so they must be available here (Render passes env vars as build args).
+ARG NEXT_PUBLIC_API_BASE_URL
+ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+
 # Build the Next.js application
 # NODE_OPTIONS is set to disable inspect in production build
 ENV NODE_OPTIONS=""
