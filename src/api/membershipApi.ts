@@ -68,9 +68,10 @@ export class MembershipService {
      * other name Spring Data REST ignores the filter and pages through every group's memberships.
      */
     async findByGroupId(group: string | number): Promise<Membership[]> {
-        // Spring Data REST expects the group as a HAL URI (e.g. /groups/42), not a bare id.
-        const groupUri = String(group).startsWith("/groups/") ? String(group) : `/groups/${group}`;
-        const path = withQuery("/memberships/search/findByGroupId", { groupId: groupUri, size: 100 });
+        // The repository method takes `Long groupId`: a HAL URI such as `/groups/42` makes the backend
+        // answer 500, so always send the bare numeric id.
+        const groupId = String(group).replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").pop();
+        const path = withQuery("/memberships/search/findByGroupId", { groupId, size: 100 });
         return this.readMemberships(await getHal(path, this.authProvider));
     }
 
@@ -94,9 +95,8 @@ export class MembershipService {
     /** Check if a user is a member of a group with a specific role or higher. */
     async hasRoleInGroup(member: string, group: string | number, requiredRole: GroupRole): Promise<boolean> {
         const memberships = await this.findByGroupId(group);
-        const active = memberships.find(
-            (m) => m.status === "ACTIVE" && (m.member ?? "").endsWith(`/${member}`),
-        );
+        // `readMemberships` already resolved `member` to a username.
+        const active = memberships.find((m) => m.status === "ACTIVE" && memberUsername(m.member) === member);
         if (!active || !active.role) return false;
 
         const roleHierarchy: Record<GroupRole, number> = {

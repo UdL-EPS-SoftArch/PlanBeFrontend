@@ -135,6 +135,10 @@ Given('a group meetup created by a test user', async function () {
   await createGroupMeetup(this as unknown as MeetupFixtureWorld);
 });
 
+Given('a second test user', async function () {
+  this.visitorUsername = await createUser(this.api, 'visitor');
+});
+
 Given('an invitation for the visitor to the meetup', async function () {
   const api = await authContext(this.meetupOwner!);
   try {

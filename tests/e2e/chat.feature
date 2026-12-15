@@ -23,7 +23,7 @@ Feature: Chat de quedada
     When the visitor joins the meetup
     When I open the meetup detail page as the visitor
     And I write the message "Hola, ¿quién viene?"
-    Then I should see the message "Hola, ¿quién viene?"
+    Then I should see the chat message "Hola, ¿quién viene?"
 
   Scenario: Un mensaje enviado persiste tras recargar la página sin duplicarse
     Given a public meetup created by a test user
@@ -31,7 +31,7 @@ Feature: Chat de quedada
     When the visitor joins the meetup
     When I open the meetup detail page as the visitor
     And I write the message "Mensaje persistente"
-    Then I should see the message "Mensaje persistente"
+    Then I should see the chat message "Mensaje persistente"
     When I reload the page
-    Then I should see the message "Mensaje persistente"
-    And I should see only one message "Mensaje persistente"
+    Then I should see the chat message "Mensaje persistente"
+    And I should see only one chat message "Mensaje persistente"

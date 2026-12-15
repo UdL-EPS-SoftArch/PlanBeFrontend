@@ -73,9 +73,10 @@ When('I clear the bio field', async function () {
 
 When('I submit the profile form', async function () {
   await this.page.click('[data-testid="submit-profile"]');
+  // After saving, the page leaves edit mode and adds `?updated=1` to the URL.
   await expect(this.page.locator('[data-testid="success-message"]')).toBeVisible({ timeout: 10_000 });
-  await expect(this.page.getByTestId('profile-form')).toBeHidden({ timeout: 15_000 });
-  await this.page.waitForURL(`**/users/${this.profileUser}`, { timeout: 15_000 });
+  await expect(this.page.getByTestId('profile-form')).toBeHidden({ timeout: 4_000 });
+  await expect(this.page).toHaveURL(new RegExp(`/users/${this.profileUser}(\\?updated=1)?$`));
 });
 
 Then(/^I should see "([^"]*)" as display name$/, async function (displayName: string) {

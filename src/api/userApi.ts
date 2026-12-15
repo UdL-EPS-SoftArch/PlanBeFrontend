@@ -9,6 +9,9 @@ const USER_FIELD_ERRORS = {
     email: true, displayName: true, bio: true, city: true, birthDate: true, age: true, gender: true, interests: true,
 } as const;
 
+/** Optional profile fields (no @NotBlank in the backend `User`) that the user can clear. */
+const CLEARABLE_FIELDS = new Set(["displayName", "bio", "avatarUrl", "city", "birthDate", "gender"]);
+
 export class UsersService {
     constructor(private authProvider: AuthProvider) {
     }
@@ -61,12 +64,14 @@ export class UsersService {
      */
     async updateUser(id: string, user: UserFormData): Promise<{ user: User; errors?: UserValidationErrors }> {
         try {
-            // Strip empty-string / undefined fields so optional backend validation (@NotBlank) passes.
+            // Required fields (@NotBlank email/password) are left out when empty so the PATCH keeps
+            // the stored value. Optional fields left empty are sent as `null`: omitting them would
+            // keep the old value, so a cleared bio, city or avatar would never be saved.
             const cleanUser: Record<string, unknown> = {};
             for (const [key, value] of Object.entries(user)) {
-                if (value !== '' && value !== undefined && value !== null) {
-                    cleanUser[key] = value;
-                }
+                const empty = value === '' || value === undefined || value === null;
+                if (!empty) cleanUser[key] = value;
+                else if (CLEARABLE_FIELDS.has(key)) cleanUser[key] = null;
             }
             const resource = await patchHal(`/users/${id}`, cleanUser, this.authProvider);
             let merged: User;
