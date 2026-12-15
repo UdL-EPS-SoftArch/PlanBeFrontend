@@ -93,6 +93,40 @@ Los informes quedan en `playwright-report/results.html` y `playwright-report/res
 | Accesibilidad y responsive | `accessibility.feature` |
 | Errores y estados vacíos | `errors.feature` |
 
+## Integración continua
+
+`.github/workflows/ci-cd.yml` se ejecuta en cada push y pull request a `main` y `develop`: instala dependencias (con caché de npm), pasa `lint` y `typecheck`, levanta PlanBeBackend con Docker (perfil `dev`), compila Next.js y ejecuta los E2E. Un error de lint o de TypeScript hace fallar el PR. El despliegue a Vercel y GitHub Pages solo ocurre en `main`.
+
+Para reproducir el pipeline en local:
+
+```bash
+npm ci
+npm run ci              # lint + typecheck (tsc --noEmit) + build, en ese orden
+# E2E, con el backend en :8080 (ver «Arrancar PlanBe en local»):
+npm run start &         # sirve el build en :3000
+npm run test:e2e:ci
+```
+
+Scripts sueltos: `npm run lint`, `npm run typecheck`, `npm run build`.
+
+## WebMCP (extra, experimental)
+
+Con [WebMCP](https://webmachinelearning.github.io/webmcp/) un agente de IA del navegador puede usar PlanBe en nombre del usuario, con la sesión que ya tiene abierta. Implementado según el borrador del Community Group del **14 de diciembre de 2026** (`window.toolManager.registerTool(tool, { signal })`). También funciona con la API de la preview de Chrome (`navigator.modelContext.registerTool`). Solo se activa si el navegador expone alguna de las dos; en los demás navegadores y en SSR no se registra nada ni se escribe nada en consola.
+
+| Tool | Sesión | Qué hace | Endpoint |
+|---|---|---|---|
+| `search_meetups` | no | buscar por categoría, ciudad y/o fecha mínima | `/meetups/search/findBy{Category,City,StartDateAfter}AndVisibility`, `findVisibleMeetups` |
+| `get_meetup_details` | no (con sesión añade plazas libres y tu participación) | detalle de una quedada | `GET /meetups/{id}` |
+| `get_recommended_meetups` | sí | recomendaciones (avisa si falta ciudad o intereses) | `GET /meetups/search/recommended` |
+| `list_my_participations` | sí | tus quedadas y su estado | `GET /participations/search/findMyParticipations` |
+| `join_meetup` | sí | apuntarse; **pide confirmación en un diálogo de PlanBe** antes de enviar | `POST /participations` |
+
+- Las tools que necesitan sesión solo se registran mientras hay un usuario con sesión iniciada, y se vuelven a registrar al entrar o salir.
+- Ninguna tool abandona, cancela ni borra nada. Los errores del backend (403 por restricciones o bloqueo, 401…) se devuelven como resultado `{ ok: false, error }`.
+- Todas usan los servicios de `src/api/`; los resultados solo incluyen datos que la UI ya muestra (id, título, fechas, ciudad, aforo, estado y enlace).
+
+Para probarlo: usa un Chrome con WebMCP activado (en `chrome://flags`, busca «WebMCP» y actívalo; el nombre exacto del flag cambia entre versiones) o una extensión/inspector de WebMCP. Abre `http://localhost:3000` y pide al agente, por ejemplo, «busca quedadas de deporte en Lleida y apúntame a la primera». Código en `src/lib/webmcp/` y `src/components/common/WebMcpTools.tsx`.
+
 ## Accesibilidad
 
 - «Saltar al contenido» es el primer elemento con foco y lleva a `<main id="contenido">`.

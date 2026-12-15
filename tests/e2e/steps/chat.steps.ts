@@ -45,11 +45,11 @@ Then(/^I should not see "([^"]*)"$/, async function (text: string) {
   await expect(this.page.getByText(text, { exact: true })).toHaveCount(0);
 });
 
-Then(/^I should see the message "([^"]*)"$/, async function (text: string) {
+Then(/^I should see the chat message "([^"]*)"$/, async function (text: string) {
   const item = messageItem(this.page, text);
   await expect(item).toBeVisible({ timeout: 15000 });
 });
 
-Then(/^I should see only one message "([^"]*)"$/, async function (text: string) {
+Then(/^I should see only one chat message "([^"]*)"$/, async function (text: string) {
   await expect(this.page.locator(`[data-testid^="message-"]`).filter({ has: this.page.getByText(text, { exact: true }) })).toHaveCount(1);
 });

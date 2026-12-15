@@ -339,18 +339,22 @@ const [avatarLoadError, setAvatarLoadError] = useState(false);
                         )}
 
                         {/* Bio */}
-                        <div>
-                            <p className="text-gray-700 dark:text-gray-300">
-                                <strong>Bio:</strong> <span data-testid="profile-bio">{user.bio ?? ''}</span>
-                            </p>
-                        </div>
+                        {user.bio && (
+                            <div>
+                                <p className="text-gray-700 dark:text-gray-300">
+                                    <strong>Bio:</strong> <span data-testid="profile-bio">{user.bio}</span>
+                                </p>
+                            </div>
+                        )}
 
                         {/* City */}
-                        <div>
-                            <p className="text-gray-700 dark:text-gray-300">
-                                <strong>City:</strong> <span data-testid="profile-city">{user.city ?? ''}</span>
-                            </p>
-                        </div>
+                        {user.city && (
+                            <div>
+                                <p className="text-gray-700 dark:text-gray-300">
+                                    <strong>City:</strong> <span data-testid="profile-city">{user.city}</span>
+                                </p>
+                            </div>
+                        )}
 
                         {/* Age (only if visible) */}
                         {displayAge !== null && (

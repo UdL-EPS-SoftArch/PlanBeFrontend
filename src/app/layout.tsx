@@ -5,6 +5,7 @@ import Navbar from "@/app/components/navbar";
 import Footer from "@/app/components/footer";
 import { AuthProvider } from "@/app/components/authentication";
 import { Toaster } from "@/components/ui/sonner";
+import { WebMcpTools } from "@/components/common/WebMcpTools";
 
 const inter = Inter({
     variable: "--font-inter",
@@ -47,6 +48,7 @@ export default function RootLayout({
                         {children}
                     </main>
                     <Footer />
+                    <WebMcpTools />
                 </AuthProvider>
                 <Toaster richColors position="top-center" />
             </body>
