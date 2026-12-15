@@ -27,6 +27,15 @@ async function createUser(api: APIRequestContext, extra: Record<string, unknown>
   return username;
 }
 
+/**
+ * Visible copy of a recommendations element. While React streams the Suspense boundary, a hidden
+ * copy of its content (`<div hidden id="S:…">`) can stay in the DOM next to the client-rendered
+ * one; on slow runners (CI) strict mode then sees two elements.
+ */
+function visibleTestId(page: Page, testId: string) {
+  return page.getByTestId(testId).filter({ visible: true });
+}
+
 Given('a signed-in user without city', async function () {
   this.visitorUsername = await createUser(this.api);
   await signInAs(this.page, this.visitorUsername!);
@@ -45,18 +54,18 @@ Then('I should not see the recommendations section', async function () {
 });
 
 Then('I should be asked to add my city and an interest', async function () {
-  const block = this.page.getByTestId('recommended-incomplete-profile');
+  const block = visibleTestId(this.page, 'recommended-incomplete-profile');
   await expect(block).toBeVisible({ timeout: 15_000 });
   await expect(block).toContainText('Añade tu ciudad y al menos un interés a tu perfil');
 });
 
 Then('I should be asked to add an interest', async function () {
-  const block = this.page.getByTestId('recommended-incomplete-profile');
+  const block = visibleTestId(this.page, 'recommended-incomplete-profile');
   await expect(block).toBeVisible({ timeout: 15_000 });
   await expect(block).toContainText('Añade al menos un interés a tu perfil');
 });
 
 Then('the recommendations should link to my profile', async function () {
-  await expect(this.page.getByTestId('complete-profile-link')).toHaveAttribute('href', `/users/${this.visitorUsername}`);
+  await expect(visibleTestId(this.page, 'complete-profile-link')).toHaveAttribute('href', `/users/${this.visitorUsername}`);
   await expect(this.page.getByTestId('recommended-view-all')).toHaveCount(0);
 });
