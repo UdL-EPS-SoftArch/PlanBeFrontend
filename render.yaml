@@ -1,0 +1,16 @@
+# Blueprint de Render para el frontend (Next.js standalone, Docker, plan gratuito).
+# NEXT_PUBLIC_API_BASE_URL se incrusta en el build: si cambia, hay que redesplegar.
+services:
+  - type: web
+    name: planbe-frontend
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: NEXT_PUBLIC_API_BASE_URL
+        sync: false
+      - key: API_BASE_URL
+        sync: false
+      - key: HOSTNAME
+        value: 0.0.0.0
