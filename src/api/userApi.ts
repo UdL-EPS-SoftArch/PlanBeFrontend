@@ -85,7 +85,7 @@ export class UsersService {
             // Extract validation errors from response body if any
             const errors: UserValidationErrors = {};
             if (resource && 'fieldErrors' in resource && resource.fieldErrors) {
-                const fieldErrors: FieldError[] = (resource as any).fieldErrors || [];
+                const fieldErrors: FieldError[] = (resource as unknown as { fieldErrors?: FieldError[] }).fieldErrors || [];
                 for (const fe of fieldErrors) {
                     if (fe.property === 'email') errors.email = fe.message;
                     if (fe.property === 'displayName') errors.displayName = fe.message;

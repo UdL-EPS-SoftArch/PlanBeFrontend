@@ -34,7 +34,7 @@ export class MembershipService {
      * from self links. */
     async getAllMemberships(maxPages = 20): Promise<Membership[]> {
         let resource = await getHal("/memberships?page=0&size=100", this.authProvider);
-        let all = await this.readMemberships(resource);
+        const all = await this.readMemberships(resource);
         while (maxPages > 1) {
             const nextHref = resource.link("next")?.href;
             if (!nextHref) break;

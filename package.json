@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "ci": "npm run lint && npm run typecheck && npm run build",
     "test:e2e": "cucumber-js",
     "test:e2e:ci": "cucumber-js --format progress",
     "test:e2e:no-admin": "cucumber-js --format progress --tags \"not @admin and not @pendiente-backend\""
