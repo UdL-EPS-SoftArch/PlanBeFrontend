@@ -12,10 +12,9 @@ interface MessageFormProps {
     meetupId: string | number;
     chatService: ChatMessageService;
     onMessageSent?: () => void;
-    disabled?: boolean;
 }
 
-export function MessageForm({ meetupId, chatService, onMessageSent, disabled }: MessageFormProps) {
+export function MessageForm({ meetupId, chatService, onMessageSent }: MessageFormProps) {
     const [error, setError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -73,7 +72,7 @@ export function MessageForm({ meetupId, chatService, onMessageSent, disabled }: 
                     placeholder="Escribe un mensaje..."
                     rows={1}
                     className="flex-1 resize-none min-h-[44px] max-h-[120px]"
-                    disabled={isSubmitting || disabled}
+                    disabled={isSubmitting}
                     aria-describedby={errors.text ? "text-error" : undefined}
                     data-testid="message-input"
                 />
@@ -86,7 +85,7 @@ export function MessageForm({ meetupId, chatService, onMessageSent, disabled }: 
                 <Button
                     type="submit"
                     size="icon"
-                    disabled={isSubmitting || disabled || !!errors.text}
+                    disabled={isSubmitting || !!errors.text}
                     aria-label={isSubmitting ? "Enviando..." : "Enviar mensaje"}
                     data-testid="send-button"
                 >

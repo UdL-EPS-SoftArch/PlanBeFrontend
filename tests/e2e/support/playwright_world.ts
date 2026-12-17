@@ -19,6 +19,7 @@ declare global {
       meetupVisibilityLabel?: string;
       meetupOwner?: string;
       visitorUsername?: string;
+      chatParticipantUsername?: string;
       otherMeetupId?: string;
       otherMeetupTitle?: string;
       recurrenceEnd?: string;
