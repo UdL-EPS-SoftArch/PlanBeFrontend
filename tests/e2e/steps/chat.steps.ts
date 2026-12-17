@@ -23,10 +23,7 @@ Given('a registered visitor', async function () {
 Given('a second confirmed participant', async function () {
   const api = await request.newContext({
     baseURL: process.env.E2E_API_BASE_URL ?? 'http://127.0.0.1:8080',
-    extraHTTPHeaders: {
-      Authorization: `Basic ${Buffer.from(`${this.visitorUsername}:Azqw4321`).toString('base64')}`,
-      Accept: 'application/hal+json',
-    },
+    extraHTTPHeaders: { Accept: 'application/hal+json' },
   });
   try {
     const username = `participant_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -39,6 +36,7 @@ Given('a second confirmed participant', async function () {
       data: { meetup: `/meetups/${this.meetupId}` },
       headers: {
         Authorization: `Basic ${Buffer.from(`${username}:Azqw4321`).toString('base64')}`,
+        'Content-Type': 'application/json',
       },
     });
     expect([201, 204]).toContain(joined.status());
