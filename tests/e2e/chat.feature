@@ -39,6 +39,7 @@ Feature: Chat de quedada
   Scenario: Dos participantes confirmados pueden escribirse tras recargar
     Given a public meetup created by a test user
     And a registered visitor
+    When the visitor joins the meetup
     And a second confirmed participant
     When I open the meetup detail page as the visitor
     And I write the message "Mensaje de A"
