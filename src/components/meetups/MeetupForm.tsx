@@ -168,6 +168,7 @@ export function MeetupForm({
         handleSubmit,
         setError,
         setValue,
+        getValues,
         watch,
         formState: { errors, isSubmitting },
     } = useForm<MeetupFormValues>({ defaultValues: { ...baseDefaults, ...initial } });
@@ -332,7 +333,7 @@ export function MeetupForm({
             </Section>
 
             <Section title="Ubicación">
-                <LocationFields register={register} errors={errors} setValue={setValue} />
+                <LocationFields register={register} errors={errors} setValue={setValue} getValues={getValues} />
             </Section>
 
             <Section title="Público y etiquetas">

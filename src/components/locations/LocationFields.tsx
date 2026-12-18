@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { FieldErrors, Path, UseFormRegister, UseFormSetValue } from "react-hook-form";
+import type { FieldErrors, Path, PathValue, UseFormGetValues, UseFormRegister, UseFormSetValue } from "react-hook-form";
 import { LocateFixed } from "lucide-react";
+import { reverseGeocode } from "@/api/geocodingApi";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +13,7 @@ type Props<T extends LocationFormValues> = {
     register: UseFormRegister<T>;
     errors?: FieldErrors<T>;
     setValue?: UseFormSetValue<T>;
+    getValues?: UseFormGetValues<T>;
 };
 
 function FieldMessage({ message }: { message?: string }) {
@@ -19,11 +21,18 @@ function FieldMessage({ message }: { message?: string }) {
     return <p role="alert" className="mt-1 text-sm text-destructive">{message}</p>;
 }
 
-export function LocationFields<T extends LocationFormValues>({ register, errors, setValue }: Props<T>) {
+export function LocationFields<T extends LocationFormValues>({ register, errors, setValue, getValues }: Props<T>) {
     const field = (name: keyof LocationFormValues) => name as Path<T>;
     const message = (name: keyof LocationFormValues) => (errors?.[name]?.message as string | undefined);
     const [geoMessage, setGeoMessage] = useState<string | null>(null);
     const [geoLoading, setGeoLoading] = useState(false);
+
+    function setIfEmpty(name: keyof LocationFormValues, value: string | undefined) {
+        if (!setValue || !value) return;
+        const current = getValues ? String(getValues(field(name)) ?? "").trim() : "";
+        if (current) return;
+        setValue(field(name), value as PathValue<T, Path<T>>, { shouldDirty: true, shouldValidate: true });
+    }
 
     function useMyLocation() {
         if (!setValue) return;
@@ -34,10 +43,21 @@ export function LocationFields<T extends LocationFormValues>({ register, errors,
         setGeoLoading(true);
         setGeoMessage(null);
         navigator.geolocation.getCurrentPosition(
-            (position) => {
-                setValue(field("latitude"), String(position.coords.latitude) as never, { shouldDirty: true, shouldValidate: true });
-                setValue(field("longitude"), String(position.coords.longitude) as never, { shouldDirty: true, shouldValidate: true });
-                setGeoLoading(false);
+            async (position) => {
+                const latitude = position.coords.latitude;
+                const longitude = position.coords.longitude;
+                setValue(field("latitude"), String(latitude) as PathValue<T, Path<T>>, { shouldDirty: true, shouldValidate: true });
+                setValue(field("longitude"), String(longitude) as PathValue<T, Path<T>>, { shouldDirty: true, shouldValidate: true });
+                try {
+                    const result = await reverseGeocode(latitude, longitude);
+                    setIfEmpty("locationCity", result.city);
+                    setIfEmpty("locationAddress", result.address);
+                    setIfEmpty("locationName", result.name);
+                } catch {
+                    setGeoMessage("Coordenadas obtenidas. No se ha podido completar la dirección automáticamente; revísala manualmente.");
+                } finally {
+                    setGeoLoading(false);
+                }
             },
             (error) => {
                 if (error.code === error.PERMISSION_DENIED) {
@@ -57,7 +77,13 @@ export function LocationFields<T extends LocationFormValues>({ register, errors,
                     <LocateFixed className="size-4" aria-hidden="true" />
                     {geoLoading ? "Obteniendo ubicación…" : "Usar mi ubicación"}
                 </Button>
-                {geoMessage && <p role="status" className="text-sm text-ink-soft">{geoMessage}</p>}
+                <p className="text-xs text-ink-soft">
+                    Geocodificación por{" "}
+                    <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                        OpenStreetMap
+                    </a>
+                </p>
+                {geoMessage && <p role="status" className="w-full text-sm text-ink-soft">{geoMessage}</p>}
             </div>
             <div>
                 <Label htmlFor="locationName">Nombre del lugar</Label>
