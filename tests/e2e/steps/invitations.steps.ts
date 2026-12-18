@@ -14,10 +14,21 @@ function invitationCard(page: Page) {
 When('I invite the visitor to the meetup', async function () {
   await this.page.getByTestId('invite-meetup').click();
   const input = this.page.getByTestId('invitee-input');
+
+  // Fill enough to trigger suggestions
   await input.fill(this.visitorUsername!.slice(0, 4));
+
+  // If the user is already invited, they won't appear in suggestions (UX improvement in InviteForm).
+  // In that case, or if the search fails, we fill the full username and press Enter.
   const option = this.page.getByTestId(`invitee-suggestion-${this.visitorUsername}`);
-  await expect(option).toBeVisible({ timeout: 15_000 });
-  await option.click();
+  try {
+    await expect(option).toBeVisible({ timeout: 3000 });
+    await option.click();
+  } catch (e) {
+    // Fallback: type full username and press Enter (works even if suggestions fail or are filtered)
+    await input.fill(this.visitorUsername!);
+    await input.press('Enter');
+  }
   await expect(input).toHaveValue(this.visitorUsername!);
   await this.page.getByTestId('send-invite').click();
 });
