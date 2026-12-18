@@ -13,7 +13,12 @@ function invitationCard(page: Page) {
 
 When('I invite the visitor to the meetup', async function () {
   await this.page.getByTestId('invite-meetup').click();
-  await this.page.fill('#invitee', this.visitorUsername!);
+  const input = this.page.getByTestId('invitee-input');
+  await input.fill(this.visitorUsername!.slice(0, 4));
+  const option = this.page.getByTestId(`invitee-suggestion-${this.visitorUsername}`);
+  await expect(option).toBeVisible({ timeout: 15_000 });
+  await option.click();
+  await expect(input).toHaveValue(this.visitorUsername!);
   await this.page.getByTestId('send-invite').click();
 });
 
