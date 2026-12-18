@@ -35,3 +35,19 @@ Feature: Chat de quedada
     When I reload the page
     Then I should see the chat message "Mensaje persistente"
     And I should see only one chat message "Mensaje persistente"
+
+  Scenario: Dos participantes confirmados pueden escribirse tras recargar
+    Given a public meetup created by a test user
+    And a registered visitor
+    When the visitor joins the meetup
+    And a second confirmed participant
+    When I open the meetup detail page as the visitor
+    And I write the message "Mensaje de A"
+    Then I should see the chat message "Mensaje de A"
+    When I reload the page
+    Then I can write in the chat
+    When the second participant writes the message "Mensaje de B"
+    Then I should see the chat message "Mensaje de B" without reloading
+    And I should see only one chat message "Mensaje de B"
+    When I write the message "Mensaje de A tras recargar"
+    Then I should see the chat message "Mensaje de A tras recargar"

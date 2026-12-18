@@ -1,5 +1,5 @@
 import type { Resource } from "halfred";
-import { getEmbedded, getHal, getPage, getNextPage, mergeHal, postHal, withQuery } from "./halClient";
+import { getEmbedded, getHal, getPage, mergeHal, postHal, withQuery } from "./halClient";
 import type { AuthProvider } from "@/lib/authProvider";
 import type { HalPage } from "@/types/hal";
 import type { ChatMessage, ChatMessageEntity, ChatMessagePage, SendChatMessageRequest } from "@/types/chatMessage";
@@ -52,12 +52,12 @@ export class ChatMessageService {
     }
 
     /**
-     * Get messages using cursor-based pagination (for real-time).
-     * Returns the latest page starting from a given message id.
+     * Get the most recent page of messages using the existing findByMeetupId endpoint.
+     * The backend sorts ASC, so the last page holds the newest messages.
      */
-    async getMessagesAfter(meetupId: string | number, afterId: number, size = 50): Promise<ChatMessage[]> {
-        const path = withQuery("/chatMessages/search/findByMeetupIdAndIdGreaterThan", { meetupId, id: afterId, size });
-        const resource = await getHal(path, this.authProvider);
-        return getEmbedded<ChatMessageEntity>(resource, "chatMessages");
+    async getLatestMessagesPage(meetupId: string | number, size = 50): Promise<ChatMessagePage> {
+        const first = await this.getMessagesPage(meetupId, 0, size);
+        const lastPage = Math.max(0, (first.page?.totalPages ?? 1) - 1);
+        return lastPage === 0 ? first : this.getMessagesPage(meetupId, lastPage, size);
     }
 }

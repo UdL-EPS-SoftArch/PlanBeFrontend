@@ -23,60 +23,52 @@ export function ChatPanel({ meetupId, chatService, canChat, currentUserUsername 
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [isPolling, setIsPolling] = useState(false);
-    const [hasMore, setHasMore] = useState(true);
+    const [hasMore, setHasMore] = useState(false);
     const [page, setPage] = useState(0);
-    const [isConnected, setIsConnected] = useState(true); // For WebSocket fallback indicator
+    const [isConnected, setIsConnected] = useState(true);
 
     const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const scrollToBottomRef = useRef<HTMLDivElement>(null);
-    const lastMessageIdRef = useRef<number | null>(null);
     const isMountedRef = useRef(true);
+    const isPollingRef = useRef(false);
 
     // Scroll to bottom when new messages arrive
     const scrollToBottom = useCallback(() => {
         scrollToBottomRef.current?.scrollIntoView({ behavior: "smooth" });
     }, []);
 
-    // Load initial messages
-    const loadMessages = useCallback(async (pageNum = 0, append = false) => {
+    const mergeMessages = useCallback((current: ChatMessage[], incoming: ChatMessage[]) => {
+        const byId = new Map<string, ChatMessage>();
+        for (const msg of [...current, ...incoming]) {
+            byId.set(chatMessageKey(msg), msg);
+        }
+        return Array.from(byId.values())
+            .sort((a, b) => a.sentAt.localeCompare(b.sentAt) || numericId(a) - numericId(b))
+            .slice(-MAX_MESSAGES);
+    }, []);
+
+    // Load initial or older messages; findByMeetupId is ASC, so start from the last page.
+    const loadMessages = useCallback(async (pageNum?: number, append = false) => {
         if (!isMountedRef.current) return;
 
         try {
             setError(null);
             if (!append) setIsLoading(true);
 
-            const result: ChatMessagePage = await chatService.getMessagesPage(meetupId, pageNum, 50);
+            const result: ChatMessagePage = pageNum === undefined
+                ? await chatService.getLatestMessagesPage(meetupId, 50)
+                : await chatService.getMessagesPage(meetupId, pageNum, 50);
             const newMessages = result.items;
 
             if (!isMountedRef.current) return;
 
-            if (append) {
-                setMessages(prev => {
-                    // Merge and deduplicate by id
-                    const combined = [...newMessages, ...prev];
-                    const seen = new Set<string>();
-                    return combined.filter(msg => {
-                        const key = chatMessageKey(msg);
-                        if (seen.has(key)) return false;
-                        seen.add(key);
-                        return true;
-                    }).slice(0, MAX_MESSAGES);
-                });
-            } else {
-                setMessages(newMessages.slice(0, MAX_MESSAGES));
-            }
+            setMessages(prev => append
+                ? mergeMessages(newMessages, prev)
+                : mergeMessages([], newMessages));
 
-            // Track last message id for incremental polling
-            if (newMessages.length > 0) {
-                const latest = newMessages.reduce((max, msg) => {
-                    const id = msg.id ?? Number.parseInt(chatMessageKey(msg) || "0", 10);
-                    return id > max ? id : max;
-                }, 0);
-                lastMessageIdRef.current = latest || null;
-            }
-
-            setHasMore(!!result.links.next);
-            setPage(pageNum);
+            setHasMore(!!result.links.prev);
+            setPage(result.page?.number ?? 0);
+            setIsConnected(true);
         } catch (err) {
             if (!isMountedRef.current) return;
             const message = err instanceof Error ? err.message : "Error al cargar mensajes";
@@ -87,52 +79,33 @@ export function ChatPanel({ meetupId, chatService, canChat, currentUserUsername 
                 setIsLoading(false);
             }
         }
-    }, [chatService, meetupId]);
+    }, [chatService, meetupId, mergeMessages]);
 
-    // Poll for new messages
+    // Poll the existing findByMeetupId endpoint, deduplicating by id.
     const pollForMessages = useCallback(async () => {
-        if (!isMountedRef.current || isPolling) return;
+        if (!isMountedRef.current || isPollingRef.current) return;
 
+        isPollingRef.current = true;
         setIsPolling(true);
         try {
-            if (lastMessageIdRef.current !== null) {
-                // Try incremental fetch first
-                const newMessages = await chatService.getMessagesAfter(meetupId, lastMessageIdRef.current, 50);
-                if (!isMountedRef.current) return;
+            const result = await chatService.getLatestMessagesPage(meetupId, 50);
+            if (!isMountedRef.current) return;
 
-                if (newMessages.length > 0) {
-                    setMessages(prev => {
-                        const combined = [...prev, ...newMessages];
-                        const seen = new Set<string>();
-                        return combined.filter(msg => {
-                            const key = chatMessageKey(msg);
-                            if (seen.has(key)) return false;
-                            seen.add(key);
-                            return true;
-                        }).slice(-MAX_MESSAGES);
-                    });
-
-                    const latest = newMessages.reduce((max, msg) => {
-                        const id = msg.id ?? Number.parseInt(chatMessageKey(msg) || "0", 10);
-                        return id > max ? id : max;
-                    }, lastMessageIdRef.current);
-                    lastMessageIdRef.current = latest;
-                    setIsConnected(true);
-                }
-            } else {
-                // Fallback to full reload if no last ID
-                await loadMessages(0, false);
+            if (result.items.length > 0) {
+                setMessages(prev => mergeMessages(prev, result.items));
             }
+            setIsConnected(true);
         } catch (err) {
             if (!isMountedRef.current) return;
             setIsConnected(false);
             console.warn("Chat polling failed:", err);
         } finally {
+            isPollingRef.current = false;
             if (isMountedRef.current) {
                 setIsPolling(false);
             }
         }
-    }, [chatService, meetupId, isPolling, loadMessages]);
+    }, [chatService, meetupId, mergeMessages]);
 
     // Start/stop polling
     const startPolling = useCallback(() => {
@@ -158,7 +131,7 @@ export function ChatPanel({ meetupId, chatService, canChat, currentUserUsername 
     // Load more older messages
     const loadMore = useCallback(() => {
         if (!hasMore || isLoading) return;
-        loadMessages(page + 1, true);
+        loadMessages(page - 1, true);
     }, [hasMore, isLoading, page, loadMessages]);
 
     // Visibility change handler
@@ -180,7 +153,7 @@ export function ChatPanel({ meetupId, chatService, canChat, currentUserUsername 
         isMountedRef.current = true;
 
         async function init() {
-            await loadMessages(0, false);
+            await loadMessages(undefined, false);
             if (isMountedRef.current) {
                 startPolling();
             }
@@ -252,7 +225,6 @@ export function ChatPanel({ meetupId, chatService, canChat, currentUserUsername 
                 meetupId={meetupId}
                 chatService={chatService}
                 onMessageSent={handleMessageSent}
-                disabled={!isConnected}
             />
         </div>
     );
@@ -260,4 +232,9 @@ export function ChatPanel({ meetupId, chatService, canChat, currentUserUsername 
 
 function chatMessageKey(message: ChatMessage): string {
     return message.id?.toString() ?? message.uri?.split("/").pop() ?? "";
+}
+
+function numericId(message: ChatMessage): number {
+    const id = message.id ?? Number.parseInt(message.uri?.split("/").pop() ?? "0", 10);
+    return Number.isFinite(id) ? id : 0;
 }
