@@ -23,6 +23,23 @@ Feature: Campana de notificaciones
     When I open the notification bell
     Then I should see the invitation to the meetup in the bell
 
+  Scenario: Una invitación nueva actualiza la campana sin recargar
+    Given a public meetup created by a test user
+    And a second test user
+    When I open the main page as the visitor
+    Then I should see the notification bell without a counter
+    When the meetup owner invites the visitor to the meetup
+    Then the notification bell should show 1 unread within 30 seconds without reloading
+
+  Scenario: Con WebSocket bloqueado la invitación llega por polling
+    Given a public meetup created by a test user
+    And a second test user
+    When the real-time endpoint is blocked
+    And I open the main page as the visitor
+    Then I should see the notification bell without a counter
+    When the meetup owner invites the visitor to the meetup
+    Then the notification bell should show 1 unread within 30 seconds without reloading
+
   Scenario: Marcar como leída desde la campana baja el contador
     Given a public meetup created by a test user
     And a second test user

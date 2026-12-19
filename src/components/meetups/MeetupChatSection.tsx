@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { ChatMessageService } from "@/api/chatApi";
@@ -12,7 +13,8 @@ interface MeetupChatSectionProps {
 }
 
 export function MeetupChatSection({ meetupId, permissions, currentUserUsername }: MeetupChatSectionProps) {
-    const chatService = new ChatMessageService(clientAuthProvider());
+    // Keep the service stable: otherwise every parent render restarts the panel's polling effects.
+    const chatService = useMemo(() => new ChatMessageService(clientAuthProvider()), []);
 
     return (
         <section id="chat" aria-label="Chat" className="scroll-mt-8">

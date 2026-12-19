@@ -52,3 +52,11 @@ Feature: Bandeja de notificaciones
     And an invitation for the visitor to the meetup
     When I open my notifications as the owner
     Then I should see that I have no notifications
+
+  Scenario: Una invitación nueva aparece en la bandeja sin recargar
+    Given a public meetup created by a test user
+    And a second test user
+    When I open my notifications as the visitor
+    Then I should see that I have no notifications
+    When the meetup owner invites the visitor to the meetup
+    Then I should see the invitation to the meetup in the inbox within 30 seconds without reloading
