@@ -7,7 +7,6 @@ import {
     Euro,
     Eye,
     MapPin,
-    MessageSquare,
     Repeat2,
     ShieldCheck,
     Star,
@@ -15,7 +14,7 @@ import {
     UserRound,
     Users,
 } from "lucide-react";
-import { CommentSection, type CommentViewer } from "@/components/comments/CommentSection";
+import { type CommentViewer } from "@/components/comments/CommentSection";
 import { MeetupReviews } from "@/components/reviews/MeetupReviews";
 import { ReportDialog } from "@/components/moderation/ReportDialog";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -34,7 +33,7 @@ import { MeetupActions } from "./MeetupActions";
 import { MeetupStatusBadge } from "./MeetupCard";
 import { ParticipationStatusBadge } from "@/components/participation/ParticipationBadge";
 import { LocationDisplay } from "@/components/locations/LocationDisplay";
-import { MeetupChatSection } from "./MeetupChatSection";
+import { MeetupConversation } from "./MeetupConversation";
 
 const TIME_ZONE = "Europe/Madrid";
 
@@ -269,10 +268,10 @@ export function MeetupDetail({
                         )}
                     </section>
 
-                    <CommentSection
+                    <MeetupConversation
                         meetupId={meetupId}
-                        canComment={permissions.canComment}
-                        viewer={commentViewer}
+                        permissions={permissions}
+                        commentViewer={commentViewer}
                     />
                     <section id="valoraciones" aria-label="Valoraciones" className="scroll-mt-8 rounded-xl border bg-card p-5">
                         <div className="mb-4 flex items-center gap-2">
@@ -287,11 +286,6 @@ export function MeetupDetail({
                             viewerUsername={commentViewer?.username}
                         />
                     </section>
-                    <MeetupChatSection
-                        meetupId={meetupId}
-                        permissions={permissions}
-                        currentUserUsername={commentViewer?.username}
-                    />
                 </div>
 
                 <aside className="flex flex-col gap-6">

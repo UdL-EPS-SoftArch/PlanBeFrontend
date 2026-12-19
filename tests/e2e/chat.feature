@@ -14,7 +14,7 @@ Feature: Chat de quedada
     Given a public meetup created by a test user
     And a registered visitor
     When I open the meetup detail page as the visitor
-    Then I should see "Chat no disponible"
+    Then the chat tab should be disabled
     And I should not see the chat panel
 
   Scenario: Un participante envía un mensaje y lo ve en el chat
