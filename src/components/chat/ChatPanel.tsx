@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, MessageSquare } from "lucide-react";
 import { MessageList } from "./MessageList";
 import { MessageForm } from "./MessageForm";
 import type { ChatMessageService } from "@/api/chatApi";
 import type { ChatMessage } from "@/types/chatMessage";
 import type { ChatMessagePage } from "@/types/chatMessage";
+import { clientAuthProvider } from "@/lib/authProvider";
+import { getErrorMessage } from "@/lib/errors";
+import { createStompConnection, type StompConnectionStatus } from "@/lib/stompClient";
 
-const POLL_INTERVAL = 5000; // 5 seconds
-const MAX_MESSAGES = 100; // Limit local messages to prevent memory issues
+const POLL_INTERVAL_MS = 4_000;
+const MAX_MESSAGES = 100;
 
 interface ChatPanelProps {
     meetupId: string | number;
@@ -25,12 +28,13 @@ export function ChatPanel({ meetupId, chatService, canChat, currentUserUsername 
     const [isPolling, setIsPolling] = useState(false);
     const [hasMore, setHasMore] = useState(false);
     const [page, setPage] = useState(0);
-    const [isConnected, setIsConnected] = useState(true);
+    const [stompStatus, setStompStatus] = useState<StompConnectionStatus>("disconnected");
 
-    const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const pollInFlightRef = useRef(false);
     const scrollToBottomRef = useRef<HTMLDivElement>(null);
     const isMountedRef = useRef(true);
-    const isPollingRef = useRef(false);
+    const hasLoadedRef = useRef(false);
 
     // Scroll to bottom when new messages arrive
     const scrollToBottom = useCallback(() => {
@@ -47,73 +51,51 @@ export function ChatPanel({ meetupId, chatService, canChat, currentUserUsername 
             .slice(-MAX_MESSAGES);
     }, []);
 
-    // Load initial or older messages; findByMeetupId is ASC, so start from the last page.
-    const loadMessages = useCallback(async (pageNum?: number, append = false) => {
+    // Initial load: the newest page of findByMeetupId, which is the existing documented endpoint.
+    const loadInitial = useCallback(async () => {
         if (!isMountedRef.current) return;
-
+        setIsLoading(true);
+        setError(null);
         try {
-            setError(null);
-            if (!append) setIsLoading(true);
-
-            const result: ChatMessagePage = pageNum === undefined
-                ? await chatService.getLatestMessagesPage(meetupId, 50)
-                : await chatService.getMessagesPage(meetupId, pageNum, 50);
-            const newMessages = result.items;
-
+            const result: ChatMessagePage = await chatService.getLatestMessagesPage(meetupId, 50);
             if (!isMountedRef.current) return;
-
-            setMessages(prev => append
-                ? mergeMessages(newMessages, prev)
-                : mergeMessages([], newMessages));
-
+            setMessages(mergeMessages([], result.items));
             setHasMore(!!result.links.prev);
             setPage(result.page?.number ?? 0);
-            setIsConnected(true);
+            hasLoadedRef.current = true;
         } catch (err) {
-            if (!isMountedRef.current) return;
-            const message = err instanceof Error ? err.message : "Error al cargar mensajes";
-            setError(message);
-            setIsConnected(false);
+            if (isMountedRef.current) setError(getErrorMessage(err));
         } finally {
-            if (isMountedRef.current) {
-                setIsLoading(false);
-            }
+            if (isMountedRef.current) setIsLoading(false);
         }
     }, [chatService, meetupId, mergeMessages]);
 
-    // Poll the existing findByMeetupId endpoint, deduplicating by id.
+    /**
+     * REST fallback: poll the same endpoint and merge by id. A failed poll only logs; it never
+     * disables the composer or stops the polling, so a WebSocket outage cannot break the chat.
+     */
     const pollForMessages = useCallback(async () => {
-        if (!isMountedRef.current || isPollingRef.current) return;
+        if (!isMountedRef.current || pollInFlightRef.current) return;
 
-        isPollingRef.current = true;
+        pollInFlightRef.current = true;
         setIsPolling(true);
         try {
             const result = await chatService.getLatestMessagesPage(meetupId, 50);
             if (!isMountedRef.current) return;
-
-            if (result.items.length > 0) {
-                setMessages(prev => mergeMessages(prev, result.items));
-            }
-            setIsConnected(true);
+            if (result.items.length > 0) setMessages(prev => mergeMessages(prev, result.items));
         } catch (err) {
-            if (!isMountedRef.current) return;
-            setIsConnected(false);
-            console.warn("Chat polling failed:", err);
+            // Keep the last good messages; the next interval retries. The composer stays usable.
+            if (isMountedRef.current) console.warn("Chat polling failed:", err);
         } finally {
-            isPollingRef.current = false;
-            if (isMountedRef.current) {
-                setIsPolling(false);
-            }
+            pollInFlightRef.current = false;
+            if (isMountedRef.current) setIsPolling(false);
         }
     }, [chatService, meetupId, mergeMessages]);
 
-    // Start/stop polling
     const startPolling = useCallback(() => {
-        if (pollIntervalRef.current) return;
-        pollIntervalRef.current = setInterval(pollForMessages, POLL_INTERVAL);
-        // Initial poll
-        pollForMessages();
-    }, [pollForMessages]);
+        if (pollIntervalRef.current || !canChat) return;
+        pollIntervalRef.current = setInterval(() => void pollForMessages(), POLL_INTERVAL_MS);
+    }, [canChat, pollForMessages]);
 
     const stopPolling = useCallback(() => {
         if (pollIntervalRef.current) {
@@ -122,56 +104,96 @@ export function ChatPanel({ meetupId, chatService, canChat, currentUserUsername 
         }
     }, []);
 
-    // Handle new message sent
     const handleMessageSent = useCallback(() => {
-        // Immediately poll for the new message
-        pollForMessages();
+        void pollForMessages();
     }, [pollForMessages]);
 
-    // Load more older messages
+    // Load older messages (findByMeetupId is ASC, so older pages are before the current one).
     const loadMore = useCallback(() => {
         if (!hasMore || isLoading) return;
-        loadMessages(page - 1, true);
-    }, [hasMore, isLoading, page, loadMessages]);
+        void (async () => {
+            setIsLoading(true);
+            try {
+                const result = await chatService.getMessagesPage(meetupId, page - 1, 50);
+                if (!isMountedRef.current) return;
+                setMessages(prev => mergeMessages(result.items, prev));
+                setHasMore(!!result.links.prev);
+                setPage(result.page?.number ?? page - 1);
+                setError(null);
+            } catch (err) {
+                if (isMountedRef.current) setError(getErrorMessage(err));
+            } finally {
+                if (isMountedRef.current) setIsLoading(false);
+            }
+        })();
+    }, [chatService, hasMore, isLoading, mergeMessages, meetupId, page]);
 
-    // Visibility change handler
+    // Polling only runs while the tab is visible; STOMP may refresh in between.
     useEffect(() => {
-        const handleVisibilityChange = () => {
+        isMountedRef.current = true;
+        if (!canChat) {
+            return () => {
+                isMountedRef.current = false;
+            };
+        }
+
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        void loadInitial();
+
+        const onVisibilityChange = () => {
             if (document.visibilityState === "visible") {
+                if (hasLoadedRef.current) void pollForMessages();
                 startPolling();
             } else {
                 stopPolling();
             }
         };
 
-        document.addEventListener("visibilitychange", handleVisibilityChange);
-        return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-    }, [startPolling, stopPolling]);
-
-    // Mount/unmount
-    useEffect(() => {
-        isMountedRef.current = true;
-
-        async function init() {
-            await loadMessages(undefined, false);
-            if (isMountedRef.current) {
-                startPolling();
-            }
-        }
-
-        init();
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        onVisibilityChange();
 
         return () => {
             isMountedRef.current = false;
             stopPolling();
+            document.removeEventListener("visibilitychange", onVisibilityChange);
         };
-    }, [loadMessages, startPolling, stopPolling]);
+    }, [canChat, loadInitial, pollForMessages, startPolling, stopPolling]);
 
-    // Scroll to bottom when messages change
+    // STOMP is an acceleration layer: a push triggers the same REST reconciliation and dedupe.
     useEffect(() => {
-        if (messages.length > 0) {
-            scrollToBottom();
-        }
+        if (!canChat) return;
+
+        let cancelled = false;
+        let connection: Awaited<ReturnType<typeof createStompConnection>> | undefined;
+        let unsubscribeStatus: (() => void) | undefined;
+        let unsubscribeTopic: (() => void) | undefined;
+
+        void createStompConnection(clientAuthProvider())
+            .then(created => {
+                if (cancelled) {
+                    void created.disconnect();
+                    return;
+                }
+                connection = created;
+                unsubscribeStatus = created.onStatusChange(setStompStatus);
+                unsubscribeTopic = created.subscribe(`/topic/meetups/${meetupId}/chat`, () => {
+                    void pollForMessages();
+                });
+            })
+            .catch(() => {
+                if (!cancelled) setStompStatus("disconnected");
+            });
+
+        return () => {
+            cancelled = true;
+            unsubscribeTopic?.();
+            unsubscribeStatus?.();
+            void connection?.disconnect();
+        };
+    }, [canChat, meetupId, pollForMessages]);
+
+    useEffect(() => {
+        if (messages.length > 0) scrollToBottom();
     }, [messages.length, scrollToBottom]);
 
     if (!canChat) {
@@ -186,6 +208,8 @@ export function ChatPanel({ meetupId, chatService, canChat, currentUserUsername 
         );
     }
 
+    const live = stompStatus === "connected";
+
     return (
         <div className="flex h-[600px] flex-col rounded-xl border bg-card overflow-hidden" data-testid="chat-panel">
             {/* Header */}
@@ -196,12 +220,10 @@ export function ChatPanel({ meetupId, chatService, canChat, currentUserUsername 
                 </div>
                 <div className="flex items-center gap-2">
                     <span
-                        className={`flex h-2 w-2 rounded-full ${isConnected ? "bg-success" : "bg-destructive"}`}
-                        aria-label={isConnected ? "Conectado" : "Desconectado"}
+                        className={`flex h-2 w-2 rounded-full ${live ? "bg-success" : "bg-ink-soft"}`}
+                        aria-label={live ? "Conectado en tiempo real" : "Actualizando con polling"}
                     />
-                    <span className="text-xs text-ink-soft">
-                        {isConnected ? "En vivo" : "Reintentando..."}
-                    </span>
+                    <span className="text-xs text-ink-soft">{live ? "En vivo" : "Polling"}</span>
                     {isPolling && (
                         <Loader2 className="size-4 animate-spin text-ink-soft" aria-hidden="true" />
                     )}
@@ -220,7 +242,7 @@ export function ChatPanel({ meetupId, chatService, canChat, currentUserUsername 
                 scrollToBottomRef={scrollToBottomRef}
             />
 
-            {/* Input form */}
+            {/* Input form: REST sending always stays enabled, even if STOMP is down. */}
             <MessageForm
                 meetupId={meetupId}
                 chatService={chatService}
@@ -231,10 +253,10 @@ export function ChatPanel({ meetupId, chatService, canChat, currentUserUsername 
 }
 
 function chatMessageKey(message: ChatMessage): string {
-    return message.id?.toString() ?? message.uri?.split("/").pop() ?? "";
+    return message.id?.toString() ?? message.uri?.split("/").filter(Boolean).pop() ?? "";
 }
 
 function numericId(message: ChatMessage): number {
-    const id = message.id ?? Number.parseInt(message.uri?.split("/").pop() ?? "0", 10);
+    const id = message.id ?? Number.parseInt(message.uri?.split("/").filter(Boolean).pop() ?? "0", 10);
     return Number.isFinite(id) ? id : 0;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BellOff, Check, CheckCheck } from "lucide-react";
@@ -12,13 +12,17 @@ import { Button } from "@/components/ui/button";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { getErrorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
-import { notifyNotificationsChanged } from "@/components/notifications/NotificationBell";
+import { NOTIFICATIONS_CHANGED_EVENT, notifyNotificationsChanged } from "@/components/notifications/NotificationBell";
+import { createStompConnection } from "@/lib/stompClient";
 import {
     formatNotificationDate,
     notificationHref,
     notificationTypeLabel,
     type NotificationView,
 } from "@/types/notification";
+
+const POLL_INTERVAL_MS = 20_000;
+const REFRESH_DEBOUNCE_MS = 250;
 
 function unreadLabel(count: number): string {
     if (count === 0) return "Lo tienes todo al día";
@@ -28,6 +32,7 @@ function unreadLabel(count: number): string {
 /**
  * Inbox list: unread notifications are highlighted and can be marked as read one by one or all at once.
  * Each notification links to `/me/notifications/{id}`, which resolves its `targetUri`.
+ * Server rendering stays the source of truth; polling/STOMP only request a refresh.
  */
 export function NotificationList({
     initialItems,
@@ -41,6 +46,79 @@ export function NotificationList({
     const [items, setItems] = useState(initialItems);
     const [unread, setUnread] = useState(initialUnread);
     const [pending, setPending] = useState<number | "all" | null>(null);
+    const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    // Coalesce refreshes coming from the bell, the poll and several STOMP messages at once.
+    const scheduleRefresh = useCallback(() => {
+        if (refreshTimerRef.current) return;
+        refreshTimerRef.current = setTimeout(() => {
+            refreshTimerRef.current = null;
+            router.refresh();
+        }, REFRESH_DEBOUNCE_MS);
+    }, [router]);
+
+    useEffect(() => {
+        const startPolling = () => {
+            if (pollTimerRef.current) return;
+            pollTimerRef.current = setInterval(scheduleRefresh, POLL_INTERVAL_MS);
+        };
+        const stopPolling = () => {
+            if (pollTimerRef.current) {
+                clearInterval(pollTimerRef.current);
+                pollTimerRef.current = null;
+            }
+        };
+        const onVisibility = () => {
+            if (document.visibilityState === "visible") {
+                scheduleRefresh();
+                startPolling();
+            } else {
+                stopPolling();
+            }
+        };
+
+        window.addEventListener("focus", scheduleRefresh);
+        window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, scheduleRefresh);
+        document.addEventListener("visibilitychange", onVisibility);
+        if (document.visibilityState === "visible") startPolling();
+
+        return () => {
+            stopPolling();
+            if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+            window.removeEventListener("focus", scheduleRefresh);
+            window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, scheduleRefresh);
+            document.removeEventListener("visibilitychange", onVisibility);
+        };
+    }, [scheduleRefresh]);
+
+    useEffect(() => {
+        let cancelled = false;
+        let connection: Awaited<ReturnType<typeof createStompConnection>> | undefined;
+        let unsubscribeQueue: (() => void) | undefined;
+
+        void createStompConnection(clientAuthProvider())
+            .then(created => {
+                if (cancelled) {
+                    void created.disconnect();
+                    return;
+                }
+                connection = created;
+                unsubscribeQueue = created.subscribe("/user/queue/notifications", () => {
+                    notifyNotificationsChanged();
+                    scheduleRefresh();
+                });
+            })
+            .catch(() => {
+                // Polling remains active as the fallback.
+            });
+
+        return () => {
+            cancelled = true;
+            unsubscribeQueue?.();
+            void connection?.disconnect();
+        };
+    }, [scheduleRefresh]);
 
     const markAsRead = async (notification: NotificationView) => {
         setPending(notification.id);
