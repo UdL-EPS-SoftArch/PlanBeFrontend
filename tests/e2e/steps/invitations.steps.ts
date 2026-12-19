@@ -15,19 +15,24 @@ When('I invite the visitor to the meetup', async function () {
   await this.page.getByTestId('invite-meetup').click();
   const input = this.page.getByTestId('invitee-input');
 
-  // Fill enough to trigger suggestions
+  // Fill enough to trigger suggestions.
   await input.fill(this.visitorUsername!.slice(0, 4));
 
-  // If the user is already invited, they won't appear in suggestions (UX improvement in InviteForm).
-  // In that case, or if the search fails, we fill the full username and press Enter.
+  // If the user is already invited, they won't appear in suggestions (InviteForm filters them).
+  // In that case, or if suggestions are slow, fall back to the full username and click Enviar.
+  // Do not press Enter here: the picker only selects on Enter when a suggestion is active; otherwise
+  // Enter submits the form and races with the explicit click below.
   const option = this.page.getByTestId(`invitee-suggestion-${this.visitorUsername}`);
-  try {
-    await expect(option).toBeVisible({ timeout: 3000 });
+  const suggestionVisible = await option.isVisible().catch(() => false);
+  if (!suggestionVisible) {
+    try {
+      await expect(option).toBeVisible({ timeout: 5000 });
+      await option.click();
+    } catch {
+      await input.fill(this.visitorUsername!);
+    }
+  } else {
     await option.click();
-  } catch (e) {
-    // Fallback: type full username and press Enter (works even if suggestions fail or are filtered)
-    await input.fill(this.visitorUsername!);
-    await input.press('Enter');
   }
   await expect(input).toHaveValue(this.visitorUsername!);
   await this.page.getByTestId('send-invite').click();
