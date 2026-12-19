@@ -22,12 +22,27 @@ export class UsersService {
         return mergeHalArray<User>(embedded);
     }
 
-    /** `GET /users/search/findByIdContaining?text=…`: usernames containing `text` (used to pick an invitee). */
+    /**
+     * Search users for invite pickers.
+     * Prefers backend `findByText` (username/displayName, case-insensitive); falls back to
+     * `findByIdContaining` for backends that don't expose the new endpoint yet.
+     */
     async searchUsers(text: string): Promise<User[]> {
         const query = text.trim();
         if (!query) return [];
-        const resource = await getHal(withQuery('/users/search/findByIdContaining', { text: query }), this.authProvider);
-        return mergeHalArray<User>(resource.embeddedArray('users') || []);
+        let resource;
+        try {
+            resource = await getHal(withQuery('/users/search/findByText', { text: query }), this.authProvider);
+        } catch {
+            resource = await getHal(withQuery('/users/search/findByIdContaining', { text: query }), this.authProvider);
+        }
+        const users = mergeHalArray<User>(resource.embeddedArray('users') || []);
+        const q = query.toLocaleLowerCase();
+        return users.filter(user => {
+            const username = (user.username ?? '').toLocaleLowerCase();
+            const displayName = (user.displayName ?? '').toLocaleLowerCase();
+            return username.includes(q) || displayName.includes(q);
+        });
     }
 
     async getUserById(id: string): Promise<User> {
