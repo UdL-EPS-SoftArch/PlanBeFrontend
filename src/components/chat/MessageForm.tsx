@@ -2,10 +2,13 @@
 
 import { useState } from "react";
 import { Send, Loader2, AlertCircle } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
+import { CharacterCount } from "@/components/common/CharacterCount";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { getErrorMessage } from "@/lib/errors";
+import { maxLengthRule, TEXT_LIMITS } from "@/lib/textLimits";
 import type { ChatMessageService } from "@/api/chatApi";
 
 interface MessageFormProps {
@@ -22,10 +25,12 @@ export function MessageForm({ meetupId, chatService, onMessageSent }: MessageFor
         register,
         handleSubmit,
         reset,
+        control,
         formState: { errors },
     } = useForm<{ text: string }>({
         mode: "onChange",
     });
+    const length = useWatch({ control, name: "text" })?.length ?? 0;
 
     const onSubmit = async (data: { text: string }) => {
         if (!data.text.trim() || isSubmitting) return;
@@ -38,8 +43,7 @@ export function MessageForm({ meetupId, chatService, onMessageSent }: MessageFor
             reset();
             onMessageSent?.();
         } catch (err) {
-            const message = err instanceof Error ? err.message : "Error al enviar el mensaje";
-            setError(message);
+            setError(getErrorMessage(err, "Error al enviar el mensaje"));
         } finally {
             setIsSubmitting(false);
         }
@@ -64,16 +68,17 @@ export function MessageForm({ meetupId, chatService, onMessageSent }: MessageFor
                 </Label>
                 <Textarea
                     id="message-text"
+                    maxLength={TEXT_LIMITS.chatMessage}
                     {...register("text", {
                         required: "El mensaje no puede estar vacío",
-                        maxLength: { value: 2000, message: "El mensaje es demasiado largo (máx. 2000 caracteres)" },
+                        maxLength: maxLengthRule(TEXT_LIMITS.chatMessage),
                         pattern: { value: /\S/, message: "El mensaje no puede ser solo espacios" },
                     })}
                     placeholder="Escribe un mensaje..."
                     rows={1}
                     className="flex-1 resize-none min-h-[44px] max-h-[120px]"
                     disabled={isSubmitting}
-                    aria-describedby={errors.text ? "text-error" : undefined}
+                    aria-describedby={errors.text ? "text-error" : "message-count"}
                     data-testid="message-input"
                 />
                 {errors.text && (
@@ -96,6 +101,7 @@ export function MessageForm({ meetupId, chatService, onMessageSent }: MessageFor
                     )}
                 </Button>
             </div>
+            <CharacterCount id="message-count" length={length} limit={TEXT_LIMITS.chatMessage} className="mt-1" />
         </form>
     );
 }

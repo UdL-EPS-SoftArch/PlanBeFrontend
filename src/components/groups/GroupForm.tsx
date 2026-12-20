@@ -5,14 +5,17 @@ import { useState } from "react";
 import { GroupService } from "@/api/groupApi";
 import { MembershipService } from "@/api/membershipApi";
 import { UsersService } from "@/api/userApi";
+import { FieldCharacterCount } from "@/components/common/FieldCharacterCount";
 import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { getErrorMessage } from "@/lib/errors";
+import { maxLengthRule, TEXT_LIMITS } from "@/lib/textLimits";
 import type { GroupEntity } from "@/types/group";
 import { groupId as getGroupId } from "@/types/group";
 import type { Visibility } from "@/types/meetup";
@@ -117,9 +120,15 @@ export function GroupForm({
                         <Label htmlFor="name">Nombre del grupo</Label>
                         <Input
                             id="name"
-                            {...form.register("name", { required: "El nombre es obligatorio" })}
+                            maxLength={TEXT_LIMITS.group.name}
+                            aria-describedby={errors.name ? "name-error" : "name-count"}
+                            {...form.register("name", {
+                                required: "El nombre es obligatorio",
+                                maxLength: maxLengthRule(TEXT_LIMITS.group.name),
+                            })}
                             placeholder="Ej. Grupo de senderismo"
                         />
+                        <FieldCharacterCount control={form.control} name="name" id="name-count" limit={TEXT_LIMITS.group.name} />
                         {errors.name && (
                             <p className="text-sm text-destructive" id="name-error" role="alert">
                                 {errors.name.message}
@@ -128,20 +137,33 @@ export function GroupForm({
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="description">Descripción</Label>
-                        <Input
+                        <Textarea
                             id="description"
-                            {...form.register("description")}
+                            rows={3}
+                            maxLength={TEXT_LIMITS.group.description}
+                            aria-describedby="description-count"
+                            {...form.register("description", { maxLength: maxLengthRule(TEXT_LIMITS.group.description) })}
                             placeholder="¿De qué trata este grupo?"
                         />
+                        <FieldCharacterCount control={form.control} name="description" id="description-count" limit={TEXT_LIMITS.group.description} />
+                        {errors.description && (
+                            <p className="text-sm text-destructive" role="alert">{errors.description.message}</p>
+                        )}
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="avatarUrl">URL del avatar</Label>
                         <Input
                             id="avatarUrl"
-                            {...form.register("avatarUrl")}
+                            maxLength={TEXT_LIMITS.group.avatarUrl}
+                            aria-describedby="avatarUrl-count"
+                            {...form.register("avatarUrl", { maxLength: maxLengthRule(TEXT_LIMITS.group.avatarUrl) })}
                             type="url"
                             placeholder="https://ejemplo.com/avatar.png"
                         />
+                        <FieldCharacterCount control={form.control} name="avatarUrl" id="avatarUrl-count" limit={TEXT_LIMITS.group.avatarUrl} />
+                        {errors.avatarUrl && (
+                            <p className="text-sm text-destructive" role="alert">{errors.avatarUrl.message}</p>
+                        )}
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="visibility">Visibilidad</Label>

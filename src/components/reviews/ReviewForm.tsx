@@ -5,10 +5,12 @@ import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { CharacterCount } from "@/components/common/CharacterCount";
 import { StarRating } from "./StarRating";
 import { ReviewService } from "@/api/reviewApi";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { getErrorMessage, HalError } from "@/lib/errors";
+import { TEXT_LIMITS } from "@/lib/textLimits";
 import type { ReviewEntity } from "@/types/review";
 
 type ReviewFormProps = {
@@ -149,9 +151,11 @@ export function ReviewForm({ meetupId, initialReview, canRate }: ReviewFormProps
           placeholder="¿Qué tal fue la quedada?"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          maxLength={1000}
+          maxLength={TEXT_LIMITS.review}
+          aria-describedby="review-text-count"
           rows={4}
         />
+        <CharacterCount id="review-text-count" length={text.length} limit={TEXT_LIMITS.review} className="mt-1" />
       </div>
       {error && (
         <Alert variant="destructive" data-testid="review-error">

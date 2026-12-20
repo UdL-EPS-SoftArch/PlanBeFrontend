@@ -94,6 +94,7 @@ export function ReportDialog({
                         <Textarea
                             id="report-reason"
                             rows={4}
+                            maxLength={REPORT_REASON_MAX_LENGTH}
                             // Fixed size with its own scroll: auto-sizing to the content made the dialog
                             // keep resizing with long unbroken text.
                             className="field-sizing-fixed max-h-48 min-w-0 resize-none overflow-y-auto break-all"
