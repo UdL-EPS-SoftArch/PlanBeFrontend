@@ -42,7 +42,8 @@ export class InterestService {
                     if (fe.property === 'name') errors.name = fe.message;
                     if (fe.property === 'category') errors.category = fe.message;
                 }
-                return { interest: {} as Interest, errors };
+                // Without a field to blame (e.g. 409 duplicate) the caller must see the error, not a success.
+                if (Object.keys(errors).length > 0) return { interest: {} as Interest, errors };
             }
             throw error;
         }
@@ -59,7 +60,8 @@ export class InterestService {
                     if (fe.property === 'name') errors.name = fe.message;
                     if (fe.property === 'category') errors.category = fe.message;
                 }
-                return { interest: {} as Interest, errors };
+                // Without a field to blame (e.g. 409 duplicate) the caller must see the error, not a success.
+                if (Object.keys(errors).length > 0) return { interest: {} as Interest, errors };
             }
             throw error;
         }
