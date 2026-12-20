@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { getErrorMessage } from "@/lib/errors";
 import { catalogLabel, meetupId } from "@/types/meetup";
-import { isPendingInvitation, type InvitationAnswer, type InvitationItem, type InvitationPerson } from "@/types/invitation";
+import { isPendingInvitation, type InvitationAnswer, type InvitationItem, type InvitationPerson, type InvitationStatus } from "@/types/invitation";
 
 const TIME_ZONE = "Europe/Madrid";
 
@@ -51,20 +51,25 @@ export function InvitationCard({ item }: { item: InvitationItem }) {
     const service = useMemo(() => new InvitationService(clientAuthProvider()), []);
     const [busy, setBusy] = useState<InvitationAnswer | null>(null);
     const [error, setError] = useState<string | null>(null);
+    // Local status that updates immediately after answering, before router.refresh() reloads the page
+    const [localStatus, setLocalStatus] = useState<InvitationStatus>(item.status);
 
     const received = item.direction === "received";
     // Declining a private meetup removes access to its detail (only PENDING/ACCEPTED invitees see it),
     // so do not link to a page that would answer "No tienes acceso".
-    const lostAccess = received && item.status === "DECLINED" && item.meetup.visibility === "PRIVATE";
+    const lostAccess = received && localStatus === "DECLINED" && item.meetup.visibility === "PRIVATE";
     const id = meetupId(item.meetup);
     const detailHref = id && !lostAccess ? `/meetups/${id}` : undefined;
-    const canAnswer = received && isPendingInvitation(item.status);
+    const canAnswer = received && isPendingInvitation(localStatus);
     const when = formatDate(item.meetup.startDate, true);
     const sentOn = formatDate(item.created, false);
 
     async function answer(status: InvitationAnswer) {
+        const previousStatus = localStatus;
         setBusy(status);
         setError(null);
+        // Optimistic update: change status immediately for instant UI feedback
+        setLocalStatus(status);
         try {
             await service.answer(item.id, status);
             toast.success(status === "ACCEPTED"
@@ -72,6 +77,8 @@ export function InvitationCard({ item }: { item: InvitationItem }) {
                 : "Invitación rechazada");
             router.refresh();
         } catch (caught) {
+            // Revert on error
+            setLocalStatus(previousStatus);
             const message = getErrorMessage(caught);
             setError(message);
             toast.error(message);
@@ -92,7 +99,7 @@ export function InvitationCard({ item }: { item: InvitationItem }) {
                         ? <span>Te invita <strong className="font-semibold text-foreground">{personLabel(item.invitedBy)}</strong></span>
                         : <span>Invitaste a <strong className="font-semibold text-foreground">{personLabel(item.invitee)}</strong></span>}
                 </p>
-                <InvitationStatusBadge status={item.status} />
+                <InvitationStatusBadge status={localStatus} />
             </div>
 
             <div className="flex flex-col gap-2">
@@ -145,7 +152,7 @@ export function InvitationCard({ item }: { item: InvitationItem }) {
                         />
                     </>
                 )}
-                {received && item.status === "ACCEPTED" && (
+                {received && localStatus === "ACCEPTED" && (
                     <Link
                         href="/me/meetups?tab=participating"
                         data-testid="invitation-participation-link"
