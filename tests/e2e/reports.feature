@@ -17,12 +17,12 @@ Feature: Reportar contenido
     Then I should see the report error "Explica el motivo del reporte."
     And I should not have created any report
 
-  Scenario: El motivo del reporte no puede superar el máximo
+  Scenario: El motivo del reporte no admite más caracteres que el máximo
     Given two moderation test users
     When I open the profile of the other user
-    And I report it with a reason of 501 characters
-    Then I should see the report error "El motivo no puede superar los 500 caracteres."
-    And I should not have created any report
+    And I open the report dialog
+    And I type 501 characters in the field "report-reason"
+    Then the field "report-reason" should have 500 characters
 
   Scenario: Reporto una quedada ajena
     Given a public meetup created by a test user

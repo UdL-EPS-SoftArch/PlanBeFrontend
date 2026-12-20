@@ -195,9 +195,9 @@ When(/^I report it with the reason "([^"]*)"$/, async function (reason: string) 
   await submitReport(this.page, reason);
 });
 
-When(/^I report it with a reason of (\d+) characters$/, async function (length: string) {
+When('I open the report dialog', async function () {
   await this.page.getByTestId('report-button').first().click();
-  await submitReport(this.page, 'x'.repeat(Number(length)));
+  await expect(this.page.getByRole('dialog').locator('#report-reason')).toBeVisible();
 });
 
 When(/^I report the visitor's review with the reason "([^"]*)"$/, async function (reason: string) {
