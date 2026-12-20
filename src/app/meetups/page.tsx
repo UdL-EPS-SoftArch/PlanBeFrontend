@@ -200,8 +200,13 @@ async function MeetupResults({ filters }: { filters: Filters }) {
 export default async function MeetupsPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
     const filters = normalize(await searchParams);
     const auth = serverAuthProvider;
-    const [categories, interests, user] = await Promise.all([
-        new CategoryService(auth).getCategories().catch(() => []),
+    let categories: typeof import("@/api/categoryApi").CategoryService extends never ? never : Awaited<ReturnType<CategoryService["getCategories"]>> = [];
+    try {
+        categories = await new CategoryService(auth).getCategories();
+    } catch (error) {
+        console.error("Error cargando categorías del backend:", error);
+    }
+    const [interests, user] = await Promise.all([
         new InterestService(auth).getInterestOptions().catch(() => []),
         new UsersService(auth).getCurrentUser().catch(() => null),
     ]);

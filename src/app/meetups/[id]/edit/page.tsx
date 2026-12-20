@@ -122,8 +122,13 @@ export default async function EditMeetupPage({ params }: { params: Promise<{ id:
     }
 
     const auth = serverAuthProvider;
-    const [categories, interests, groups] = await Promise.all([
-        new CategoryService(auth).getCategories().catch(() => []),
+    let categories: Awaited<ReturnType<CategoryService["getCategories"]>> = [];
+    try {
+        categories = await new CategoryService(auth).getCategories();
+    } catch (error) {
+        console.error("Error cargando categorías del backend:", error);
+    }
+    const [interests, groups] = await Promise.all([
         new InterestService(auth).getInterestOptions().catch(() => []),
         new GroupService(auth).findByOwnedBy(userIdOf(user)).catch(() => []),
     ]);

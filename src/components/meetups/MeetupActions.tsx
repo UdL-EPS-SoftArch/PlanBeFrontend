@@ -4,9 +4,10 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CalendarPlus, CheckCircle2, CircleAlert, Hourglass, Mail, MailPlus, MessageCircle, Pencil, Trash2, XCircle } from "lucide-react";
+import { CalendarPlus, Check, CheckCircle2, CircleAlert, Hourglass, Mail, MailPlus, MessageCircle, Pencil, Trash2, X, XCircle } from "lucide-react";
 import { MeetupService } from "@/api/meetupApi";
 import { ParticipationService } from "@/api/participationApi";
+import { InvitationService } from "@/api/invitationApi";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { LeaveMeetupButton } from "@/components/participation/LeaveMeetupButton";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import { restrictionErrorMessage, type JoinEligibility } from "@/lib/meetupRestr
 import type { Visibility } from "@/types/meetup";
 import type { MeetupPermissions } from "@/types/meetupDetail";
 import type { ParticipationStatus } from "@/types/participation";
+import { isPendingInvitation, type InvitationAnswer } from "@/types/invitation";
 import { InviteForm } from "./InviteForm";
 
 type BusyAction = "join" | "cancel" | "delete";
@@ -37,6 +39,7 @@ export function MeetupActions({
     isFull = false,
     visibility = "PUBLIC",
     organizerUsername,
+    pendingInvitationId,
 }: {
     meetupId: string;
     permissions: MeetupPermissions;
@@ -47,6 +50,8 @@ export function MeetupActions({
     isFull?: boolean;
     visibility?: Visibility;
     organizerUsername?: string;
+    /** Id of a PENDING invitation the signed-in user received for this meetup, if any. */
+    pendingInvitationId?: string;
 }) {
     const router = useRouter();
     const services = useMemo(() => {
@@ -54,10 +59,13 @@ export function MeetupActions({
         return {
             participations: new ParticipationService(auth),
             meetups: new MeetupService(auth),
+            invitations: new InvitationService(auth),
         };
     }, []);
     const [busy, setBusy] = useState<BusyAction | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [answerBusy, setAnswerBusy] = useState<InvitationAnswer | null>(null);
+    const [answerError, setAnswerError] = useState<string | null>(null);
     const [inviteOpen, setInviteOpen] = useState(false);
     const active = participationStatus === "CONFIRMED" || participationStatus === "WAITING";
     // A private meetup is joined by accepting an invitation, never with "Unirme" (RF-4.3).
@@ -99,6 +107,24 @@ export function MeetupActions({
                 throw restriction ? new Error(restriction) : caught;
             }
         });
+    }
+
+    async function answer(status: InvitationAnswer) {
+        setAnswerBusy(status);
+        setAnswerError(null);
+        try {
+            await services.invitations.answer(pendingInvitationId!, status);
+            toast.success(status === "ACCEPTED"
+                ? "Invitación aceptada. Te hemos apuntado a la quedada."
+                : "Invitación rechazada");
+            router.refresh();
+        } catch (caught) {
+            const message = getErrorMessage(caught);
+            setAnswerError(message);
+            toast.error(message);
+        } finally {
+            setAnswerBusy(null);
+        }
     }
 
     return (
@@ -147,6 +173,50 @@ export function MeetupActions({
                         <Link href="/me/invitations" className="font-medium text-primary hover:underline">Invitaciones</Link>.
                     </span>
                 </p>
+            )}
+
+            {pendingInvitationId && !active && visibility === "PRIVATE" && (
+                <section
+                    aria-label="Responder a la invitación"
+                    className="mt-4 flex gap-2 rounded-lg border border-primary-soft bg-primary-soft px-3 py-2 text-sm text-primary-soft-foreground"
+                >
+                    <Mail className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <span>Tienes una invitación pendiente para esta quedada.</span>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            size="sm"
+                            data-testid="accept-invitation"
+                            disabled={answerBusy !== null}
+                            onClick={() => void answer("ACCEPTED")}
+                        >
+                            <Check aria-hidden="true" />
+                            {answerBusy === "ACCEPTED" ? "Aceptando…" : "Aceptar"}
+                        </Button>
+                        <ConfirmDialog
+                            trigger={
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    data-testid="decline-invitation"
+                                    disabled={answerBusy !== null}
+                                >
+                                    <X aria-hidden="true" /> Rechazar
+                                </Button>
+                            }
+                            title="¿Rechazar la invitación?"
+                            description="No podrás cambiar la respuesta después. Si la quedada es privada, dejarás de tener acceso a ella."
+                            confirmLabel="Rechazar invitación"
+                            onConfirm={() => answer("DECLINED")}
+                        />
+                    </div>
+                    {answerError && (
+                        <p role="alert" data-testid="meetup-action-error" className="mt-2 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive-soft-foreground">
+                            {answerError}
+                        </p>
+                    )}
+                </section>
             )}
 
             {permissions.canJoin && joinEligibility && !joinEligibility.eligible && joinEligibility.reason && (

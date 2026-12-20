@@ -132,6 +132,11 @@ Then('I should be on the meetup detail page', async function () {
   await expect(this.page.getByRole('heading', { level: 1 })).toHaveText(this.meetupTitle!);
 });
 
+Then('I should be on my invitations page', async function () {
+  await expect(this.page).toHaveURL(`${WEB_BASE_URL}/me/invitations`, { timeout: 15_000 });
+  await expect(this.page.getByRole('heading', { level: 1 })).toHaveText('Invitaciones', { timeout: 15_000 });
+});
+
 // ---- Inbox (/me/notifications) ----
 
 function inboxItem(page: Page, meetupTitle: string) {

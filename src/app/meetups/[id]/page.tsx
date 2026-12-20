@@ -90,6 +90,7 @@ export default async function MeetupDetailPage({
             data={state.data}
             notice={noticeKey ? NOTICES[noticeKey] : undefined}
             viewer={viewerProfile(user)}
+            pendingInvitationId={state.data.pendingInvitationId}
             commentViewer={{
                 username: user.username,
                 displayName: user.displayName,

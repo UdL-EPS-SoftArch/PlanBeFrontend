@@ -22,8 +22,13 @@ export default async function NewMeetupPage() {
     const auth = serverAuthProvider;
 
     // The backend catalog endpoint is optional; the seeded ids keep the form usable if it fails.
-    const [categories, interests, groups] = await Promise.all([
-        new CategoryService(auth).getCategories().catch(() => []),
+    let categories: Awaited<ReturnType<CategoryService["getCategories"]>> = [];
+    try {
+        categories = await new CategoryService(auth).getCategories();
+    } catch (error) {
+        console.error("Error cargando categorías del backend:", error);
+    }
+    const [interests, groups] = await Promise.all([
         new InterestService(auth).getInterestOptions().catch(() => []),
         new GroupService(auth).findByOwnedBy(userIdOf(user)).catch(() => []),
     ]);

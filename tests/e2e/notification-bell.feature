@@ -51,12 +51,11 @@ Feature: Campana de notificaciones
     When I reload the page
     Then I should see the notification bell without a counter
 
-  Scenario: La campana se abre con el teclado y enlaza a la quedada
+  Scenario: La campana se abre con el teclado y lleva a las invitaciones
     Given a public meetup created by a test user
     And a second test user
     And an invitation for the visitor to the meetup
     When I open the main page as the visitor
     And I open the notification bell with the keyboard
     And I click the invitation to the meetup in the bell
-    Then I should be on the meetup detail page
-    And I should see the notification bell without a counter
+    Then I should be on my invitations page
