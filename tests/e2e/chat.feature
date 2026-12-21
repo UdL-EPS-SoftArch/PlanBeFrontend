@@ -51,3 +51,17 @@ Feature: Chat de quedada
     And I should see only one chat message "Mensaje de B"
     When I write the message "Mensaje de A tras recargar"
     Then I should see the chat message "Mensaje de A tras recargar"
+
+  Scenario: Con WebSocket bloqueado el chat sigue actualizándose por polling
+    Given a public meetup created by a test user
+    And a registered visitor
+    When the visitor joins the meetup
+    And a second confirmed participant
+    When the real-time endpoint is blocked
+    And I open the meetup detail page as the visitor
+    And I write the message "Mensaje con WS bloqueado"
+    Then I should see the chat message "Mensaje con WS bloqueado"
+    When the second participant writes the message "Respuesta con WS bloqueado"
+    Then I should see the chat message "Respuesta con WS bloqueado" without reloading
+    And I should see only one chat message "Respuesta con WS bloqueado"
+    Then I can write in the chat

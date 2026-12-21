@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, Check } from "lucide-react";
@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Skeleton } from "@/components/ui/skeleton";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { getErrorMessage } from "@/lib/errors";
+import { createStompConnection, type StompConnectionStatus } from "@/lib/stompClient";
 import {
     formatNotificationDate,
     notificationHref,
@@ -21,11 +22,14 @@ import {
 /** Number of unread notifications previewed in the popover. */
 const PREVIEW_SIZE = 5;
 
+/** Background refresh while the tab is visible; STOMP pushes arrive in between. */
+const POLL_INTERVAL_MS = 20_000;
+
 /** Fired by the inbox when it marks notifications as read, so the bell can refresh its counter. */
 export const NOTIFICATIONS_CHANGED_EVENT = "planbe:notifications-changed";
 
 export function notifyNotificationsChanged(): void {
-    window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
 }
 
 function countLabel(total: number): string {
@@ -34,8 +38,7 @@ function countLabel(total: number): string {
 
 /**
  * Navbar bell for signed-in users: badge with the unread count and a popover with the latest unread
- * notifications. It reloads on mount, on navigation, when the window gets the focus back and when the
- * inbox reports changes.
+ * notifications. It reloads on navigation, focus, a 20 s visible-tab poll, STOMP pushes and inbox changes.
  */
 export function NotificationBell() {
     const service = useMemo(() => new NotificationService(clientAuthProvider()), []);
@@ -45,8 +48,13 @@ export function NotificationBell() {
     const [loaded, setLoaded] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
+    const [stompStatus, setStompStatus] = useState<StompConnectionStatus>("disconnected");
+    const loadingRef = useRef(false);
+    const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const load = useCallback(async () => {
+        if (loadingRef.current) return;
+        loadingRef.current = true;
         try {
             const unread = await service.getUnread(PREVIEW_SIZE);
             setItems(unread.items);
@@ -55,6 +63,7 @@ export function NotificationBell() {
         } catch (err) {
             setError(getErrorMessage(err));
         } finally {
+            loadingRef.current = false;
             setLoaded(true);
         }
     }, [service]);
@@ -67,14 +76,66 @@ export function NotificationBell() {
 
     useEffect(() => {
         const reload = () => { void load(); };
-        const onVisibility = () => { if (document.visibilityState === "visible") reload(); };
+        const startPolling = () => {
+            if (pollTimerRef.current) return;
+            pollTimerRef.current = setInterval(reload, POLL_INTERVAL_MS);
+        };
+        const stopPolling = () => {
+            if (pollTimerRef.current) {
+                clearInterval(pollTimerRef.current);
+                pollTimerRef.current = null;
+            }
+        };
+        const onVisibility = () => {
+            if (document.visibilityState === "visible") {
+                reload();
+                startPolling();
+            } else {
+                stopPolling();
+            }
+        };
+
         window.addEventListener("focus", reload);
         window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, reload);
         document.addEventListener("visibilitychange", onVisibility);
+        if (document.visibilityState === "visible") startPolling();
+
         return () => {
+            stopPolling();
             window.removeEventListener("focus", reload);
             window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, reload);
             document.removeEventListener("visibilitychange", onVisibility);
+        };
+    }, [load]);
+
+    // STOMP pushes only request a REST reload; polling remains the fallback if the broker fails.
+    useEffect(() => {
+        let cancelled = false;
+        let connection: Awaited<ReturnType<typeof createStompConnection>> | undefined;
+        let unsubscribeStatus: (() => void) | undefined;
+        let unsubscribeQueue: (() => void) | undefined;
+
+        void createStompConnection(clientAuthProvider())
+            .then(created => {
+                if (cancelled) {
+                    void created.disconnect();
+                    return;
+                }
+                connection = created;
+                unsubscribeStatus = created.onStatusChange(setStompStatus);
+                unsubscribeQueue = created.subscribe("/user/queue/notifications", () => {
+                    void load();
+                });
+            })
+            .catch(() => {
+                if (!cancelled) setStompStatus("disconnected");
+            });
+
+        return () => {
+            cancelled = true;
+            unsubscribeQueue?.();
+            unsubscribeStatus?.();
+            void connection?.disconnect();
         };
     }, [load]);
 
@@ -118,7 +179,10 @@ export function NotificationBell() {
             <PopoverContent align="end" className="w-80 p-0" data-testid="notification-popover">
                 <div className="flex items-center justify-between border-b px-4 py-3">
                     <p className="font-semibold">Notificaciones</p>
-                    {total > 0 && <span className="text-xs text-ink-soft">{total} sin leer</span>}
+                    <div className="flex items-center gap-2">
+                        {stompStatus === "connected" && <span className="text-[11px] text-ink-soft">En vivo</span>}
+                        {total > 0 && <span className="text-xs text-ink-soft">{total} sin leer</span>}
+                    </div>
                 </div>
 
                 {!loaded ? (

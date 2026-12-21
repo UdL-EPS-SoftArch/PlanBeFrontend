@@ -13,7 +13,7 @@ interface MeetupChatSectionProps {
 }
 
 export function MeetupChatSection({ meetupId, permissions, currentUserUsername }: MeetupChatSectionProps) {
-    // Stable service: a new instance on every parent render would restart the chat polling effects.
+    // Keep the service stable: otherwise every parent render restarts the panel's polling effects.
     const chatService = useMemo(() => new ChatMessageService(clientAuthProvider()), []);
 
     return (

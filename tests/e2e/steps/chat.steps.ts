@@ -109,7 +109,7 @@ Then('I can write in the chat', async function () {
   await expect(this.page.getByTestId('send-button')).toBeEnabled({ timeout: 15_000 });
 });
 
-Then(/^I should see the chat message "([^"]*)" without reloading$/, async function (text: string) {
+Then(/^I should see the chat message "([^"]*)" without reloading$/, { timeout: 25_000 }, async function (text: string) {
   const item = messageItem(this.page, text);
   await expect(item).toBeVisible({ timeout: 20_000 });
 });

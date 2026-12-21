@@ -92,6 +92,30 @@ Then(/^the notification bell should show (\d+) unread$/, async function (count: 
   await expect(bell(this.page)).toHaveAttribute('aria-label', `Notificaciones: ${count} sin leer`);
 });
 
+When('the meetup owner invites the visitor to the meetup', async function () {
+  const api = await request.newContext({
+    baseURL: API_BASE_URL,
+    extraHTTPHeaders: {
+      Authorization: basicHeader(this.meetupOwner!),
+      Accept: 'application/hal+json',
+      'Content-Type': 'application/json',
+    },
+  });
+  try {
+    const response = await api.post('/invitations', {
+      data: { invitee: `/users/${this.visitorUsername}`, meetup: `/meetups/${this.meetupId}` },
+    });
+    expect(response.status()).toBe(201);
+  } finally {
+    await api.dispose();
+  }
+});
+
+Then(/^the notification bell should show (\d+) unread within 30 seconds without reloading$/, { timeout: 35_000 }, async function (count: number) {
+  await expect(this.page.getByTestId('notification-count')).toHaveText(String(count), { timeout: 30000 });
+  await expect(bell(this.page)).toHaveAttribute('aria-label', `Notificaciones: ${count} sin leer`);
+});
+
 Then('I should see that there are no unread notifications in the bell', async function () {
   await expect(this.page.getByTestId('notification-bell-empty')).toBeVisible();
 });
@@ -176,6 +200,13 @@ Then(/^I should see the invitation to the meetup as (unread|read)$/, async funct
   await expect(item).toHaveAttribute('data-read', state === 'read' ? 'true' : 'false');
   await expect(item.getByTestId('notification-status')).toHaveText(state === 'read' ? 'Leída' : 'Nueva');
   await expect(item.getByTestId('mark-read')).toHaveCount(state === 'read' ? 0 : 1);
+});
+
+Then(/^I should see the invitation to the meetup in the inbox within 30 seconds without reloading$/, { timeout: 35_000 }, async function () {
+  const item = inboxItem(this.page, this.meetupTitle!);
+  await expect(item).toBeVisible({ timeout: 30000 });
+  await expect(item).toContainText('Invitación');
+  await expect(item).toHaveAttribute('data-read', 'false');
 });
 
 Then(/^I should see (\d+) unread notifications$/, async function (count: number) {
