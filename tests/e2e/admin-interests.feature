@@ -10,6 +10,11 @@ Feature: Catálogo de intereses (ADMIN)
     When I delete the interest and confirm
     Then I should not see the interest in the catalogue
 
+  Scenario: Crear un interés que ya está en el catálogo avisa del duplicado
+    Given I open the interests catalogue as ADMIN
+    When I create an interest with the name of the first one in the catalogue
+    Then I should see the message "Ya existe un elemento con esos datos."
+
   Scenario: Una búsqueda sin resultados explica qué hacer
     Given I open the interests catalogue as ADMIN
     When I search the interests for "zzz-no-existe"

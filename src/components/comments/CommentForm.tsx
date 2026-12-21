@@ -41,6 +41,7 @@ export function CommentForm({ onSubmit }: { onSubmit: (text: string) => Promise<
             <Textarea
                 id="comment-text"
                 rows={3}
+                maxLength={COMMENT_MAX_LENGTH}
                 placeholder="Pregunta algo o comparte detalles con el resto…"
                 aria-invalid={!!fieldError}
                 aria-describedby="comment-text-help"

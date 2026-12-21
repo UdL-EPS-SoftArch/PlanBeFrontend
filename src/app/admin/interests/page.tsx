@@ -5,9 +5,11 @@ import { Pencil, Tags, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { InterestService } from "@/api/interestApi";
 import { clientAuthProvider } from "@/lib/authProvider";
+import { TEXT_LIMITS } from "@/lib/textLimits";
 import { getErrorMessage } from "@/lib/errors";
 import type { Interest } from "@/types/interest";
 import { RequireAuth } from "@/components/common/RequireAuth";
+import { CharacterCount } from "@/components/common/CharacterCount";
 import { PageContainer } from "@/components/common/PageContainer";
 import { PageHeader } from "@/components/common/PageHeader";
 import { LoadingState } from "@/components/common/LoadingState";
@@ -132,14 +134,16 @@ function InterestsAdmin() {
                 <div className="flex flex-col gap-2 sm:flex-row">
                     <Input
                         id="new-interest"
+                        maxLength={TEXT_LIMITS.interest.name}
                         value={newName}
                         onChange={e => setNewName(e.target.value)}
                         placeholder="p. ej., Escalada"
                         aria-invalid={createError ? true : undefined}
-                        aria-describedby={createError ? "new-interest-error" : undefined}
+                        aria-describedby={createError ? "new-interest-error" : "new-interest-count"}
                     />
                     <Button type="submit" disabled={submitting}>{submitting ? "Guardando…" : "Crear interés"}</Button>
                 </div>
+                <CharacterCount id="new-interest-count" length={newName.length} limit={TEXT_LIMITS.interest.name} />
                 <FieldMessage id="new-interest-error" message={createError} />
             </form>
 
@@ -186,11 +190,12 @@ function InterestsAdmin() {
                                         <div className="flex flex-col gap-2 sm:flex-row">
                                             <Input
                                                 id={`edit-interest-${id}`}
+                                                maxLength={TEXT_LIMITS.interest.name}
                                                 value={editingName}
                                                 onChange={e => setEditingName(e.target.value)}
                                                 autoFocus
                                                 aria-invalid={editError ? true : undefined}
-                                                aria-describedby={editError ? `edit-interest-${id}-error` : undefined}
+                                                aria-describedby={editError ? `edit-interest-${id}-error` : `edit-interest-${id}-count`}
                                                 onKeyDown={e => { if (e.key === "Escape") setEditingId(null); }}
                                             />
                                             <Button type="submit" size="sm" disabled={submitting}>Guardar</Button>
@@ -198,6 +203,7 @@ function InterestsAdmin() {
                                                 Cancelar
                                             </Button>
                                         </div>
+                                        <CharacterCount id={`edit-interest-${id}-count`} length={editingName.length} limit={TEXT_LIMITS.interest.name} />
                                         <FieldMessage id={`edit-interest-${id}-error`} message={editError} />
                                     </form>
                                 ) : (

@@ -9,10 +9,12 @@ import { ReviewService } from "@/api/reviewApi";
 import { RatingSummary } from "@/components/reviews/RatingSummary";
 import type { AverageRating } from "@/types/review";
 import { clientAuthProvider } from "@/lib/authProvider";
+import { TEXT_LIMITS } from "@/lib/textLimits";
 import { User, UserFormData, hasRole } from "@/types/user";
 import { Interest } from "@/types/interest";
 import Link from "next/link";
 import { RequireAuth } from "@/components/common/RequireAuth";
+import { FieldCharacterCount } from "@/components/common/FieldCharacterCount";
 import { PageContainer } from "@/components/common/PageContainer";
 import { LoadingState } from "@/components/common/LoadingState";
 import { ErrorState } from "@/components/common/ErrorState";
@@ -52,7 +54,7 @@ function UserDetail() {
     const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
     const [averageRating, setAverageRating] = useState<AverageRating | null>(null);
 
-    const { register, handleSubmit, reset, formState: { errors }, watch } = useForm<UserFormData>({
+    const { register, control, handleSubmit, reset, formState: { errors }, watch } = useForm<UserFormData>({
         defaultValues: {
             username: '',
             email: '',
@@ -422,15 +424,17 @@ const [avatarLoadError, setAvatarLoadError] = useState(false);
                         {/* Display Name */}
                         <div>
                             <label htmlFor="displayName" className="block text-sm font-medium mb-2">
-                                Nombre que se mostrará (máx. 50 caracteres)
+                                Nombre que se mostrará
                             </label>
                             <Input
                                 id="displayName"
                                 type="text"
                                 placeholder="Tu nombre de perfil"
-                                maxLength={50}
+                                maxLength={TEXT_LIMITS.user.displayName}
+                                aria-describedby="displayName-count"
                                 {...register('displayName')}
                             />
+                            <FieldCharacterCount control={control} name="displayName" id="displayName-count" limit={TEXT_LIMITS.user.displayName} className="mt-1" />
                             {errors.displayName && (
                                 <p className="text-red-600 text-sm mt-1">{errors.displayName.message}</p>
                             )}
@@ -439,15 +443,17 @@ const [avatarLoadError, setAvatarLoadError] = useState(false);
                         {/* Bio */}
                         <div>
                             <label htmlFor="bio" className="block text-sm font-medium mb-2">
-                                Bio (máx. 500 caracteres)
+                                Bio
                             </label>
                             <Textarea
                                 id="bio"
                                 placeholder="Cuéntanos sobre ti"
-                                maxLength={500}
+                                maxLength={TEXT_LIMITS.user.bio}
+                                aria-describedby="bio-count"
                                 {...register('bio')}
                                 rows={4}
                             />
+                            <FieldCharacterCount control={control} name="bio" id="bio-count" limit={TEXT_LIMITS.user.bio} className="mt-1" />
                             {errors.bio && (
                                 <p className="text-red-600 text-sm mt-1">{errors.bio.message}</p>
                             )}
@@ -456,15 +462,17 @@ const [avatarLoadError, setAvatarLoadError] = useState(false);
                         {/* City */}
                         <div>
                             <label htmlFor="city" className="block text-sm font-medium mb-2">
-                                Ciudad (máx. 100 caracteres)
+                                Ciudad
                             </label>
                             <Input
                                 id="city"
                                 type="text"
                                 placeholder="Tu ciudad"
-                                maxLength={100}
+                                maxLength={TEXT_LIMITS.user.city}
+                                aria-describedby="city-count"
                                 {...register('city')}
                             />
+                            <FieldCharacterCount control={control} name="city" id="city-count" limit={TEXT_LIMITS.user.city} className="mt-1" />
                             {errors.city && (
                                 <p className="text-red-600 text-sm mt-1">{errors.city.message}</p>
                             )}
@@ -479,8 +487,11 @@ const [avatarLoadError, setAvatarLoadError] = useState(false);
                                 id="avatarUrl"
                                 type="url"
                                 placeholder="https://ejemplo.com/avatar.jpg"
+                                maxLength={TEXT_LIMITS.user.avatarUrl}
+                                aria-describedby="avatarUrl-count"
                                 {...register('avatarUrl')}
                             />
+                            <FieldCharacterCount control={control} name="avatarUrl" id="avatarUrl-count" limit={TEXT_LIMITS.user.avatarUrl} className="mt-1" />
                             {errors.avatarUrl && (
                                 <p className="text-red-600 text-sm mt-1">{errors.avatarUrl.message}</p>
                             )}

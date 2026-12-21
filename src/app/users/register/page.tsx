@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { FieldMessage } from "@/components/common/FieldMessage";
+import { FieldCharacterCount } from "@/components/common/FieldCharacterCount";
 import { PageContainer } from "@/components/common/PageContainer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +14,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { UsersService } from "@/api/userApi";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { UserFormData } from "@/types/user";
+import { maxLengthRule, TEXT_LIMITS } from "@/lib/textLimits";
 import { getErrorMessage, HalError } from "@/lib/errors";
 
 type FormValues = {
@@ -28,6 +30,7 @@ export default function RegistrationPage() {
     const service = new UsersService(clientAuthProvider());
     const {
         register,
+        control,
         handleSubmit,
         formState: { errors, isSubmitting },
         setError,
@@ -81,7 +84,8 @@ export default function RegistrationPage() {
 
     const fieldProps = (name: keyof FormValues) => ({
         "aria-invalid": errors[name] ? true : undefined,
-        "aria-describedby": errors[name] ? `${name}-error` : undefined,
+        // The error replaces the counter as description, so screen readers announce it on its own.
+        "aria-describedby": errors[name] ? `${name}-error` : name in TEXT_LIMITS.user ? `${name}-count` : undefined,
     });
 
     return (
@@ -99,18 +103,28 @@ export default function RegistrationPage() {
                                 id="username"
                                 autoComplete="username"
                                 placeholder="p. ej., ana_garcia"
+                                maxLength={TEXT_LIMITS.user.username}
                                 {...fieldProps("username")}
                                 {...register("username", {
                                     required: "El nombre de usuario es obligatorio.",
                                     pattern: { value: /^\S+$/, message: "El nombre de usuario no puede tener espacios." },
+                                    maxLength: maxLengthRule(TEXT_LIMITS.user.username),
                                 })}
                             />
+                            <FieldCharacterCount control={control} name="username" id="username-count" limit={TEXT_LIMITS.user.username} className="mt-1" />
                             <FieldMessage id="username-error" message={errors.username?.message} />
                         </div>
 
                         <div>
                             <Label htmlFor="displayName">Nombre visible <span className="font-normal text-ink-soft">(opcional)</span></Label>
-                            <Input id="displayName" autoComplete="name" {...fieldProps("displayName")} {...register("displayName")} />
+                            <Input
+                                id="displayName"
+                                autoComplete="name"
+                                maxLength={TEXT_LIMITS.user.displayName}
+                                {...fieldProps("displayName")}
+                                {...register("displayName", { maxLength: maxLengthRule(TEXT_LIMITS.user.displayName) })}
+                            />
+                            <FieldCharacterCount control={control} name="displayName" id="displayName-count" limit={TEXT_LIMITS.user.displayName} className="mt-1" />
                             <FieldMessage id="displayName-error" message={errors.displayName?.message} />
                         </div>
 
@@ -120,12 +134,15 @@ export default function RegistrationPage() {
                                 id="email"
                                 type="email"
                                 autoComplete="email"
+                                maxLength={TEXT_LIMITS.user.email}
                                 {...fieldProps("email")}
                                 {...register("email", {
                                     required: "El correo electrónico es obligatorio.",
                                     pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: "Escribe un correo electrónico válido." },
+                                    maxLength: maxLengthRule(TEXT_LIMITS.user.email),
                                 })}
                             />
+                            <FieldCharacterCount control={control} name="email" id="email-count" limit={TEXT_LIMITS.user.email} className="mt-1" />
                             <FieldMessage id="email-error" message={errors.email?.message} />
                         </div>
 

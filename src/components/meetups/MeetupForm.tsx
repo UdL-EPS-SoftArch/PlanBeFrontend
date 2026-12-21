@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { MeetupService } from "@/api/meetupApi";
 import { GroupService } from "@/api/groupApi";
+import { FieldCharacterCount } from "@/components/common/FieldCharacterCount";
 import { ErrorState } from "@/components/common/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectVa
 import { Textarea } from "@/components/ui/textarea";
 import { clientAuthProvider } from "@/lib/authProvider";
 import { getErrorMessage } from "@/lib/errors";
+import { maxLengthRule, TEXT_LIMITS } from "@/lib/textLimits";
 import {
     backendFieldMessages,
     optionalNumber,
@@ -170,6 +172,7 @@ export function MeetupForm({
         setValue,
         getValues,
         watch,
+        control,
         formState: { errors, isSubmitting },
     } = useForm<MeetupFormValues>({ defaultValues: { ...baseDefaults, ...initial } });
 
@@ -243,7 +246,17 @@ export function MeetupForm({
             <Section title="Datos básicos" description="El título y las fechas son obligatorios.">
                 <div>
                     <Label htmlFor="title">Título</Label>
-                    <Input id="title" aria-invalid={!!errors.title} {...register("title", { required: "El título es obligatorio." })} />
+                    <Input
+                        id="title"
+                        maxLength={TEXT_LIMITS.meetup.title}
+                        aria-describedby="title-count"
+                        aria-invalid={!!errors.title}
+                        {...register("title", {
+                            required: "El título es obligatorio.",
+                            maxLength: maxLengthRule(TEXT_LIMITS.meetup.title),
+                        })}
+                    />
+                    <FieldCharacterCount control={control} name="title" id="title-count" limit={TEXT_LIMITS.meetup.title} className="mt-1" />
                     <FieldMessage message={errors.title?.message} />
                 </div>
                 <div>
@@ -256,7 +269,16 @@ export function MeetupForm({
                 </div>
                 <div className="sm:col-span-2">
                     <Label htmlFor="description">Descripción</Label>
-                    <Textarea id="description" rows={4} {...register("description")} />
+                    <Textarea
+                        id="description"
+                        rows={4}
+                        maxLength={TEXT_LIMITS.meetup.description}
+                        aria-invalid={!!errors.description}
+                        aria-describedby="description-count"
+                        {...register("description", { maxLength: maxLengthRule(TEXT_LIMITS.meetup.description) })}
+                    />
+                    <FieldCharacterCount control={control} name="description" id="description-count" limit={TEXT_LIMITS.meetup.description} className="mt-1" />
+                    <FieldMessage message={errors.description?.message} />
                 </div>
                 <div>
                     <Label htmlFor="startDate">Fecha y hora de inicio</Label>
@@ -333,7 +355,7 @@ export function MeetupForm({
             </Section>
 
             <Section title="Ubicación">
-                <LocationFields register={register} errors={errors} setValue={setValue} getValues={getValues} />
+                <LocationFields register={register} control={control} errors={errors} setValue={setValue} getValues={getValues} />
             </Section>
 
             <Section title="Público y etiquetas">

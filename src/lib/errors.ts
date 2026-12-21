@@ -35,11 +35,47 @@ const DEFAULT_MESSAGES: Record<number, string> = {
     401: "Tienes que iniciar sesión.",
     403: "No tienes permiso para hacer esto.",
     404: "No hemos encontrado lo que buscas.",
-    409: "Ya existe un elemento con esos datos.",
+    // A 409 without a message is a business rule (cancelled meetup, already joined…), not a duplicate.
+    409: "Ahora no se puede hacer esta acción. Recarga la página para ver el estado actual.",
     500: "El servidor ha tenido un problema. Inténtalo de nuevo en un momento.",
 };
 
-/** Builds a `HalError` from a failed `fetch` response, reading `message`/`errors` from the body. */
+/**
+ * Database errors reach us as raw SQL ("could not execute statement [Unique index…") or as short
+ * English messages from the backend's `DataIntegrityHandler`. First match wins, so the generic
+ * "could not commit changes" only applies when nothing more specific is known.
+ */
+const DATABASE_MESSAGES: [RegExp, string][] = [
+    [/unique (index|constraint)|duplicate key/i, "Ya existe un elemento con esos datos."],
+    [/referential integrity|foreign key/i, "No se puede completar porque hay otros datos relacionados con este elemento."],
+    [/a text is longer than allowed/i, "Hay algún texto demasiado largo. Acórtalo e inténtalo de nuevo."],
+    [/a number is out of the allowed range/i, "Hay algún número fuera del rango permitido."],
+    [/a required value is missing/i, "Falta algún dato obligatorio."],
+    [/^a value is not valid$/i, "Hay algún dato que no es válido."],
+    [/could not (commit changes|execute)/i, "No se ha podido guardar. Revisa que los textos no sean demasiado largos."],
+];
+
+/** Every message of a Spring Data REST `ExceptionMessage`, which nests the original error in `cause`. */
+function messageChain(body: unknown): string {
+    const messages: string[] = [];
+    let current = body;
+    for (let depth = 0; depth < 10 && current && typeof current === "object"; depth++) {
+        const { message, cause } = current as { message?: unknown; cause?: unknown };
+        if (typeof message === "string") messages.push(message);
+        current = cause;
+    }
+    return messages.join("\n");
+}
+
+function databaseMessage(body: unknown): string | undefined {
+    const text = messageChain(body);
+    return DATABASE_MESSAGES.find(([pattern]) => pattern.test(text))?.[1];
+}
+
+/**
+ * Builds a `HalError` from a failed `fetch` response, reading `message`/`errors` from the body.
+ * Database errors are translated here so that no caller can show raw SQL; `body` keeps the original.
+ */
 export async function toHalError(res: Response): Promise<HalError> {
     let body: unknown = undefined;
     try {
@@ -54,6 +90,7 @@ export async function toHalError(res: Response): Promise<HalError> {
         : [];
     const message =
         fieldErrors.map(e => e.message).join(" ") ||
+        databaseMessage(body) ||
         (typeof data.message === "string" && data.message) ||
         DEFAULT_MESSAGES[res.status] ||
         (typeof data.error === "string" && data.error) ||
@@ -67,10 +104,6 @@ export function getErrorMessage(error: unknown, fallback = "Algo ha ido mal. Int
         // Spring Security returns "Access Denied"/"Forbidden" in English; keep the UI consistent.
         if (error.status === 403 && /access denied|forbidden/i.test(error.message)) {
             return DEFAULT_MESSAGES[403];
-        }
-        // Generic Spring Data REST message for constraint violations on commit (duplicate keys, …).
-        if (/could not commit changes/i.test(error.message)) {
-            return DEFAULT_MESSAGES[error.status] ?? DEFAULT_MESSAGES[409];
         }
         if (/does not meet age requirements/i.test(error.message)) {
             return "No cumples los requisitos de edad de la quedada.";
