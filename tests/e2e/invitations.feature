@@ -48,3 +48,29 @@ Feature: Invitaciones
     Then I should see the invitation as "Rechazada"
     And I should not be able to answer the invitation
     And I should see that I no longer have access to the meetup
+
+  Scenario: Desde el detalle de la quedada puedo aceptar la invitación
+    Given a private meetup created by a test user
+    And a second test user
+    And an invitation for the visitor to the meetup
+    When I open the meetup detail page as the visitor
+    Then I should see accept or decline buttons for my pending invitation
+    When I accept the invitation from the meetup detail
+    And I should not see accept or decline buttons anymore
+    When I open my received invitations as the visitor
+    Then I should see the invitation as "Aceptada"
+    And I should not be able to answer the invitation
+    When I open the "Participo" tab as the visitor
+    Then I should see my confirmed participation
+
+  Scenario: Desde el detalle de la quedada puedo rechazar la invitación
+    Given a private meetup created by a test user
+    And a second test user
+    And an invitation for the visitor to the meetup
+    When I open the meetup detail page as the visitor
+    Then I should see accept or decline buttons for my pending invitation
+    When I decline the invitation from the meetup detail
+    And I should not see accept or decline buttons anymore
+    When I open my received invitations as the visitor
+    Then I should see the invitation as "Rechazada"
+    And I should not be able to answer the invitation

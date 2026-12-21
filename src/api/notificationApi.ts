@@ -78,6 +78,9 @@ export class NotificationService {
      * Turns a notification's `targetUri` (a backend HAL URI) into a frontend route.
      * Meetups and users map directly; invitations, participations and memberships are fetched and
      * their `meetup` / `group` HAL link is followed. Anything unknown falls back to the inbox.
+     *
+     * Throws when a link cannot be resolved, so the caller can show the error instead of silently
+     * dumping the user in the inbox.
      */
     async resolveTarget(targetUri: string): Promise<string> {
         const [collection, id] = pathSegments(targetUri);
@@ -91,8 +94,11 @@ export class NotificationService {
                 case "groups":
                     return `/groups/${id}`;
                 case "invitations":
-                case "participations":
+                    // Invitations lead to the inbox so the invitee can accept or decline them there.
+                    return `/me/invitations`;
+                case "participations": {
                     return `/meetups/${await this.linkedId(targetUri, "meetup")}`;
+                }
                 case "memberships":
                     return `/groups/${await this.linkedId(targetUri, "group")}`;
                 default:

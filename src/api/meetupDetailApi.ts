@@ -18,8 +18,11 @@ import type {
 import type { ParticipationEntity } from "@/types/participation";
 import { isActiveParticipation } from "@/types/participation";
 import { hasRole, type UserEntity } from "@/types/user";
+import type { InvitationStatus } from "@/types/invitation";
 import { statusAllowsComments } from "@/types/comment";
 import type { ReviewEntity } from "@/types/review";
+import type { InvitationEntity } from "@/types/invitation";
+import { relationId } from "@/types/participation";
 
 type GroupMemberView = {
     username?: string;
@@ -63,7 +66,7 @@ export class MeetupDetailService {
         const meetup = plain<MeetupEntity>(resource);
         const meetupId = String(meetup.id ?? lastSegment(meetup.uri) ?? id);
 
-        const [organizer, group, tags, participation, activeParticipations, previousOccurrence, myReview] = await Promise.all([
+        const [organizer, group, tags, participation, activeParticipations, previousOccurrence, myReview, pendingInvitation] = await Promise.all([
             this.loadOrganizer(resource),
             this.loadGroup(resource, meetup),
             this.loadTags(resource),
@@ -71,6 +74,7 @@ export class MeetupDetailService {
             this.loadActiveParticipations(meetupId),
             this.loadPreviousOccurrence(resource, meetup),
             this.loadMyReview(meetupId, user.username),
+            this.loadMyPendingInvitation(meetupId, user.username),
         ]);
 
         const groupId = group?.id ?? numericId(meetup.group);
@@ -94,11 +98,32 @@ export class MeetupDetailService {
             } as MyParticipation : undefined,
             previousOccurrence,
             myReview,
+            pendingInvitationId: pendingInvitation?.id ? String(pendingInvitation.id) : undefined,
             occupied,
             free,
             isFull: meetup.status === "FULL" || (capacity > 0 && free === 0),
             permissions,
         };
+    }
+
+    private async loadMyPendingInvitation(meetupId: string | number, username: string): Promise<InvitationEntity & Resource | undefined> {
+        try {
+            const path = withQuery("/invitations/search/byMeetupAndStatusForInvitee", {
+                meetupId: String(meetupId),
+                status: "PENDING",
+                size: 1,
+            });
+            console.log(`[DEBUG] loadMyPendingInvitation meetupId=${meetupId} username=${username} path=${path}`);
+            const auth = await this.authProvider.getAuth();
+            console.log(`[DEBUG] loadMyPendingInvitation auth present=${!!auth}`);
+            const resource = await getHal(path, this.authProvider);
+            const rows = getEmbedded<InvitationEntity>(resource, "invitations");
+            console.log(`[DEBUG] loadMyPendingInvitation rows=${rows.length} firstId=${rows[0]?.id}`);
+            return rows[0];
+        } catch (e) {
+            console.log(`[DEBUG] loadMyPendingInvitation ERROR: ${e}`);
+            return undefined;
+        }
     }
 
     private async loadOrganizer(resource: Resource): Promise<MeetupSummary | undefined> {

@@ -103,3 +103,24 @@ Then('I should not be able to answer the invitation', async function () {
 Then('I should see that I no longer have access to the meetup', async function () {
   await expect(invitationCard(this.page).getByTestId('invitation-no-access')).toBeVisible();
 });
+
+Then('I should see accept or decline buttons for my pending invitation', async function () {
+  await expect(this.page.getByTestId('accept-invitation')).toBeVisible({ timeout: 15_000 });
+  await expect(this.page.getByTestId('decline-invitation')).toBeVisible({ timeout: 15_000 });
+});
+
+When('I accept the invitation from the meetup detail', async function () {
+  await this.page.getByTestId('accept-invitation').click();
+  await expect(this.page.getByTestId('accept-invitation')).toHaveCount(0, { timeout: 15_000 });
+});
+
+When('I decline the invitation from the meetup detail', async function () {
+  await this.page.getByTestId('decline-invitation').click();
+  await this.page.getByRole('dialog').getByRole('button', { name: 'Rechazar invitación' }).click();
+  await expect(this.page.getByTestId('decline-invitation')).toHaveCount(0, { timeout: 15_000 });
+});
+
+Then('I should not see accept or decline buttons anymore', async function () {
+  await expect(this.page.getByTestId('accept-invitation')).toHaveCount(0);
+  await expect(this.page.getByTestId('decline-invitation')).toHaveCount(0);
+});

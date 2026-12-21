@@ -55,6 +55,8 @@ export type MeetupDetailData = {
     previousOccurrence?: PreviousOccurrenceSummary;
     /** Current user's own review for this meetup, when it exists. */
     myReview?: ReviewEntity;
+    /** Id of a PENDING invitation the signed-in user received for this meetup, if any. */
+    pendingInvitationId?: string;
     occupied: number;
     free: number;
     isFull: boolean;

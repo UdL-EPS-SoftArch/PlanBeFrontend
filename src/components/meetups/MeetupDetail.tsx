@@ -143,10 +143,12 @@ export function MeetupDetail({
     data: MeetupDetailData;
     notice?: string;
     viewer: ViewerProfile;
+    /** Id of a PENDING invitation the signed-in user received for this meetup, if any. */
+    pendingInvitationId?: string;
     /** Signed-in user as seen by the comments section (`null` for anonymous visitors). */
     commentViewer: CommentViewer | null;
 }) {
-    const { meetup, organizer, group, tags, occupied, free, isFull, permissions, participation, previousOccurrence } = data;
+    const { meetup, organizer, group, tags, occupied, free, isFull, permissions, participation, previousOccurrence, pendingInvitationId } = data;
     const recurrence = recurrenceLabel(meetup.recurrence);
     const restrictions = meetupRestrictionLines(meetup);
     const eligibility = checkJoinEligibility(meetup, viewer);
@@ -313,6 +315,7 @@ export function MeetupDetail({
                         isFull={isFull}
                         visibility={meetup.visibility}
                         organizerUsername={organizer?.username}
+                        pendingInvitationId={pendingInvitationId}
                     />
                 </aside>
             </div>

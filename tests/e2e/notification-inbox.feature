@@ -36,13 +36,13 @@ Feature: Bandeja de notificaciones
     When I reload the page
     Then I should see that all notifications are read
 
-  Scenario: El enlace de la notificación lleva a la quedada
+  Scenario: El enlace de la notificación lleva a las invitaciones
     Given a public meetup created by a test user
     And a second test user
     And an invitation for the visitor to the meetup
     When I open my notifications as the visitor
     And I open the invitation to the meetup
-    Then I should be on the meetup detail page
+    Then I should be on my invitations page
     When I open my notifications as the visitor
     Then I should see the invitation to the meetup as read
 
